@@ -1,6 +1,6 @@
 // 江戶人物（程式建模 v2）：有膝蓋的雙腿、上身＋下襬、細緻臉部、和服袖、足袋木屐、髮型、配件、花魁
 import * as THREE from 'three';
-import * as TX from './tex.js?v=202611271504';
+import * as TX from './tex.js?v=202612151614';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 export const KIMONO = [
@@ -521,7 +521,8 @@ export class Chara {
     this.t += dt; this.updFace(dt);
     if (this.bub) { this.bubT -= dt; if (this.bubT < 0) { this.root.remove(this.bub); this.bub.material.map.dispose(); this.bub = null; } }
     if (this.emo) { this.emoT += dt; const f = this.emoT / 2.6; this.emo.position.set(.6, (this.gm ? 2.2 : 1.9) + f * .6, 0); this.emo.material.opacity = f < .15 ? f / .15 : 1 - Math.max(0, (f - .7) / .3); const sc = .75 + Math.sin(Math.min(f * 8, PI)) * .25; this.emo.scale.set(sc, sc, 1); if (f >= 1) { this.root.remove(this.emo); this.emo = null; } }
-    const a = this.anim, L = this.legs, K = this.knees, A = this.arms, t = this.t;
+    if (this.ovT > 0) { this.ovT -= dt; this.ot += dt; }
+    const ov = this.ovT > 0, a = ov ? this.ovA : this.anim, L = this.legs, K = this.knees, A = this.arms, t = ov ? this.ot : this.t;
     let lzL = 0, lzR = 0, lx = 0, rx = 0, lk = 0, rk = 0, alx = 0, arx = 0, alz = 0, arz = 0, up = 0, bend = 0, sitY = 0, headX = 0, twist = 0, side = 0, lap = 0;
     if (a === 1 || a === 2) {
       const slow = this.gm ? .7 : 1;
@@ -552,12 +553,18 @@ export class Chara {
     else if (a === 16) { const e = Math.min(1, t * 4); arx = -2.5 * e; arz = .15; up = Math.sin(Math.min(t * 6, PI)) * .04; }
     else if (a === 17) { const e = Math.min(1, t * 2.5); alx = arx = -1.25 * e; alz = -.62 * e; arz = .62 * e; bend = .22 * Math.min(1, Math.max(0, t - .6) * 2); headX = .25 * e; }
     else if (a === 18) { const e = Math.sin(t * 7); bend = .42 + e * .03; alx = arx = -.75; alz = -.12; arz = .12; lx = rx = -.28; lk = rk = .3; sitY = -.06; headX = -.25; up = e * .01; }
+    else if (a === 19) { // 斬：舉刀→劈下→收
+      const u = t < .09 ? t / .09 : t < .2 ? 1 - (t - .09) / .11 * 1.6 : -.6 + Math.min(1, (t - .2) / .2) * .6; arx = -1.1 - u * 1.6; alx = -1.0 - u * .9; arz = .15; alz = -.2; twist = -u * .35; bend = -u * .12 + (u < 0 ? -u * .3 : 0); lx = .25; rx = -.3; rk = .2; headX = u < 0 ? .12 : -.08;
+      if (this.look.c === 2 || this.gm || this.look.f) this.ovNoClamp = 1; }
+    else if (a === 20) { const e = Math.max(0, 1 - t / .35); bend = -.35 * e; headX = -.35 * e; alx = arx = -.6 - e * .5; alz = -.5 * e - .2; arz = .5 * e + .2; side = Math.sin(t * 40) * .04 * e; lk = rk = .2 * e; }
+    else if (a === 21) { const e = Math.min(1, t * 3); bend = .9 * e; headX = .3 * e; alx = arx = .2; alz = -.1; arz = .1; lx = rx = -1.2 * e; lk = rk = 1.6 * e; sitY = -.4 * e; lap = -1.1 * e; }
     else if (a === 14) { const e = Math.sin(t * 18); bend = -.18 + e * .04; alx = arx = -.5; alz = -.5; arz = .5; headX = -.25 + e * .06; up = Math.abs(e) * .02; }
     else { up = Math.sin(t * 1.6) * .012; alx = arx = -.4; alz = -.26; arz = .26; if (this.gm) { twist = Math.sin(t * .9) * .06; headX = Math.sin(t * .7) * .04; } }
-    if (this.look.c === 2 && ![7, 4, 9, 10, 11, 13, 16, 17].includes(a)) arx = Math.min(arx, -1.2);
-    if (this.gm && ![7, 4, 9, 10, 11, 13, 16, 17].includes(a)) arx = Math.min(arx, -.7);
-    if (this.look.f && ![5, 15, 4, 9, 10, 11, 17].includes(a)) alx = Math.min(alx, -.9);
-    const k = Math.min(1, dt * 12), lr = (o, v) => o + (v - o) * k;
+    const noC = ov && a >= 19; this.ovNoClamp = 0;
+    if (!noC && this.look.c === 2 && ![7, 4, 9, 10, 11, 13, 16, 17].includes(a)) arx = Math.min(arx, -1.2);
+    if (!noC && this.gm && ![7, 4, 9, 10, 11, 13, 16, 17].includes(a)) arx = Math.min(arx, -.7);
+    if (!noC && this.look.f && ![5, 15, 4, 9, 10, 11, 17].includes(a)) alx = Math.min(alx, -.9);
+    const k = Math.min(1, dt * (ov && a === 19 ? 34 : ov ? 18 : 12)), lr = (o, v) => o + (v - o) * k;
     L[0].rotation.x = lr(L[0].rotation.x, lx); L[1].rotation.x = lr(L[1].rotation.x, rx); L[0].rotation.z = lr(L[0].rotation.z, lzL); L[1].rotation.z = lr(L[1].rotation.z, lzR);
     K[0].rotation.x = lr(K[0].rotation.x, lk); K[1].rotation.x = lr(K[1].rotation.x, rk);
     A[0].rotation.x = lr(A[0].rotation.x, alx); A[1].rotation.x = lr(A[1].rotation.x, arx);
@@ -587,6 +594,7 @@ export class Chara {
     this.emo.renderOrder = 12; this.emo.position.set(.6, 1.9, 0); this.root.add(this.emo); this.emoT = 0;
   }
   play(a) { if (this.anim !== a) { this.anim = a; this.t = 0; } }
+  act(a, dur) { this.ovA = a; this.ovT = dur; this.ot = 0; } // 暫時動作（斬/受擊/倒下），蓋過走路站立
   // ---- 人力車：黑漆車身、朱紅坐墊、大木輪、折起的車篷，前方車夫拉車 ----
   setRide(on, Puller) {
     if (this.kuruma) { this.root.remove(this.kuruma); this.kuruma = null; this.puller = null; }

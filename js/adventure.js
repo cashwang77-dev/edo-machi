@@ -358,8 +358,8 @@ function angLerp(a, b, t) { let d = ((b - a + PI) % TAU + TAU) % TAU - PI; retur
 // ---------- 玩家受傷／死亡 ----------
 function hurtMe(atk) {
   if (dead) return; const s = stats(); const dmg = Math.max(1, Math.round(atk * rnd(.85, 1.1) - s.def * .6));
-  S.hp = Math.max(0, S.hp - dmg); combatT = 0; num(A.G.pos.x, 2.1, A.G.pos.z, dmg, 'hurt'); SFX.hurt(); flashRed(); shake = Math.max(shake, .15);
-  if (S.hp <= 0) { dead = 1; tgt = null; A.G.me && A.G.me.say('嗚…眼前一黑…', 2); A.toast('😵 被妖怪打倒了……巫女把你帶回營地休息', 3500); setTimeout(() => { A.warp(CAMP.x, CAMP.z + 1); S.hp = stats().hp; S.spv = stats().sp; dead = 0; save(); }, 1600); }
+  S.hp = Math.max(0, S.hp - dmg); combatT = 0; num(A.G.pos.x, 2.1, A.G.pos.z, dmg, 'hurt'); SFX.hurt(); flashRed(); shake = Math.max(shake, .15); if (A.G.me && A.G.me.act && !(A.G.me.ovA === 19 && A.G.me.ovT > 0)) A.G.me.act(20, .35);
+  if (S.hp <= 0) { dead = 1; tgt = null; A.G.me && A.G.me.act && A.G.me.act(21, 1.6); A.G.me && A.G.me.say('嗚…眼前一黑…', 2); A.toast('😵 被妖怪打倒了……巫女把你帶回營地休息', 3500); setTimeout(() => { A.warp(CAMP.x, CAMP.z + 1); S.hp = stats().hp; S.spv = stats().sp; dead = 0; save(); }, 1600); }
   hud();
 }
 function flashRed() { const v = document.getElementById('advRed'); if (!v) return; v.style.transition = 'none'; v.style.opacity = '.55'; requestAnimationFrame(() => { v.style.transition = 'opacity .5s'; v.style.opacity = '0'; }); }
@@ -419,11 +419,12 @@ function nearest(r = 9) { let b = null, bd = r; for (const m of mobs) { if (m.st
 export function attackNearest() { if (!canFight()) return false; const m = nearest(); if (!m) { A.toast('附近沒有妖怪', 1500); return false; } tgt = m; return true; }
 function hitRoll(m, mul, s) { const crit = Math.random() < s.crit; const dmg = Math.max(1, Math.round(crit ? s.atk * mul * 1.6 : s.atk * mul * rnd(.9, 1.1) - m.d.def)); return [dmg, crit]; }
 function swing(m, mul = 1, big = false) { const G = A.G, s = stats(), w = s.w; const ry = Math.atan2(m.x - G.pos.x, m.z - G.pos.z); G.ry = ry; lunge = 0; combatT = 0;
+  G.me && G.me.act && G.me.act(19, big ? .5 : .4);
   slash(G.pos.x, G.pos.z, ry, (s.r >= 7 ? '#ffe070' : w[6]), big); SFX.swing(); setTimeout(() => { if (m.st === 'dead') return; const [d, c] = hitRoll(m, mul, s); hurtMob(m, d, c, big ? .9 : .5); }, 70); }
 export function skill(i) {
   if (!canFight()) return; const s = stats(); if (skCd[i] > 0) return; const cost = [6, 14][i]; if (S.spv < cost) return A.toast('SP 不夠（SP 會慢慢恢復）', 1500);
   if (i === 0) { const m = tgt && tgt.st !== 'dead' ? tgt : nearest(s.w[5] + 1.5); if (!m || Math.hypot(m.x - A.G.pos.x, m.z - A.G.pos.z) > s.w[5] + 1.6) return A.toast('斬擊：要先靠近妖怪', 1500); tgt = m; S.spv -= cost; skCd[0] = 2.5; swing(m, 2.2, true); A.G.me && A.G.me.say('斬！', .8); }
-  else { S.spv -= cost; skCd[1] = 7; const G = A.G; lunge = 0; for (let k = 0; k < 3; k++) setTimeout(() => { slash(G.pos.x, G.pos.z, G.ry + k * 2.1, (s.r >= 7 ? '#ffe070' : s.w[6]), true); SFX.swing(); }, k * 70); burst(G.pos.x, .3, G.pos.z, '#cfe8ff', 26, 4, .5); A.G.me && A.G.me.say('旋風斬！', .9);
+  else { S.spv -= cost; skCd[1] = 7; const G = A.G; lunge = 0; for (let k = 0; k < 3; k++) setTimeout(() => { G.me && G.me.act && G.me.act(19, .3); slash(G.pos.x, G.pos.z, G.ry + k * 2.1, (s.r >= 7 ? '#ffe070' : s.w[6]), true); SFX.swing(); }, k * 70); burst(G.pos.x, .3, G.pos.z, '#cfe8ff', 26, 4, .5); A.G.me && A.G.me.say('旋風斬！', .9);
     setTimeout(() => { for (const m of mobs) if (m.st !== 'dead' && m.st !== 'spawn' && Math.hypot(m.x - G.pos.x, m.z - G.pos.z) < 3.4 + m.d.r) { const [d, c] = hitRoll(m, 1.5, s); hurtMob(m, d, c, 1); } }, 120); }
   hud();
 }
