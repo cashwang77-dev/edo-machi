@@ -330,6 +330,7 @@ body.touch #held{left:calc(12px + var(--sl));bottom:auto;top:calc(100px + var(--
 }
 @media (max-height:500px){ #title .card{max-height:calc(100dvh - 20px - var(--st) - var(--sb))} #title .logo{display:none} }
 /* 直式手機建立人物：面板只佔下半部，上半部露出人物即時預覽 */
+@media (min-width:701px) and (max-width:1250px){ #title .logo{left:calc(52vw + 220px)} #title .logo h1{font-size:min(8vw,80px)} #title .logo p{font-size:13px;letter-spacing:.1em} } /* 大標讓到名牌面板右邊 */
 @media (max-width:700px) and (min-height:501px){
   #title .card{max-height:calc(52dvh - var(--sb));margin-bottom:calc(1vh + var(--sb))}
   #title .logo{top:calc(1.5vh + var(--st))} #title .logo h1{font-size:9vw;letter-spacing:.1em} #title .logo p{display:none}
@@ -339,7 +340,7 @@ body.touch #held{left:calc(12px + var(--sl));bottom:auto;top:calc(100px + var(--
 <body>
 <div id="loading"><div class="ld">江戸町<small>準備中…</small></div></div>
 <div id="title">
-  <div class="logo"><h1>江戸町</h1><p>開一家店，或只是走走看看</p></div>
+  <div class="logo"><h1>江戸町</h1><p>開一家店、走走看看，或追一隻夜狐</p></div>
   <div class="card">
     <h3>旅人の名</h3>
     <input id="nameIn" maxlength="12" placeholder="取一個暱稱（最多 12 字）" autocomplete="off">
@@ -419,6 +420,6 @@ body.touch #held{left:calc(12px + var(--sl));bottom:auto;top:calc(100px + var(--
 </div></div>
 <div id="toast"></div>
 <script>addEventListener("error",e=>{const d=document.getElementById("loading");d.classList.remove("hide");d.style.fontSize="16px";d.textContent="錯誤："+e.message+" @"+(e.filename||"").split("/").pop()+":"+e.lineno});addEventListener("unhandledrejection",e=>{const d=document.getElementById("loading");d.classList.remove("hide");d.style.fontSize="16px";d.textContent="錯誤："+(e.reason&&e.reason.stack||e.reason)})</script>
-<script type="module" src="js/game.js?v=202612151614"></script>
+<script type="module" src="js/game.js?v=202612191923"></script>
 </body>
 </html>

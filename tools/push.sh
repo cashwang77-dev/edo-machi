@@ -8,5 +8,4 @@ grep -q "from '\./[a-z0-9]*\.js?v=$V'" js/game.js || { echo "版本號替換失�
 for f in js/*.js server/worker.js; do cp "$f" "$TEMP/_chk.mjs"; node --check "$TEMP/_chk.mjs" || { echo "語法錯誤：$f"; exit 1; }; done # 用 .mjs 以模組模式檢查（.js 會漏掉模組語法錯誤）
 git add -A && git -c user.name="cashwang77-dev" -c user.email="cashwang77-dev@users.noreply.github.com" commit -qm "$1
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_015uMb1f52jTuSYsWXuczzAi" && git push -q 2>&1 | grep -v "LF will be" | tail -1; git log --oneline | head -1
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git push -q 2>&1 | grep -v "LF will be" | tail -1; git log --oneline | head -1

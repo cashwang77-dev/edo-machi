@@ -1,9 +1,9 @@
 // 2D 手繪立繪人物（RO 式紙娃娃）：一個面向鏡頭的平面＋換色著色器；每人 1 次繪製
 // SChara 與 3D 的 Chara 介面相同（root、setLook、play、update、say、emoji、setName、lod、setRide、updRide、headG、foodG、accG、waistG），遊戲端直接替換
 import * as THREE from 'three';
-import { Chara, KIMONO, OBI, SKINS, OUTER } from './chara.js?v=202612151614';
-import * as TX from './tex.js?v=202612151614';
-import { ACC } from './shops.js?v=202612151614';
+import { Chara, KIMONO, OBI, SKINS, OUTER } from './chara.js?v=202612191923';
+import * as TX from './tex.js?v=202612191923';
+import { ACC } from './shops.js?v=202612191923';
 
 const ATLAS = {}; // 原型名 → { tex, mask, meta }
 export const ARCH_LIST = ['f1', 'f2', 'f3', 'f4', 'm1', 'm2', 'm3', 'm4', 'f5', 'f6', 'f7', 'f8', 'f9', 'm5', 'oi']; // 新的只能接在後面（玩家存的是編號）
@@ -136,7 +136,8 @@ export class SChara {
     if (ACCA) { this.accP.clear(); this.accH = [];
       for (const sl of ['hat', 'hs', 'm', 'w', 'c', 'b']) { const it = lk[sl] && ACC.find(a => a.slot === sl && a.v === lk[sl]); if (!it || ACCA.m.i[it.id] == null) continue;
         const idx = ACCA.m.i[it.id], { c, cols, rows } = ACCA.m, t = ACCA.t.clone(); t.repeat.set(1 / cols, 1 / rows); t.offset.set((idx % cols) / cols, 1 - (Math.floor(idx / cols) + 1) / rows); t.needsUpdate = true;
-        const sp = new THREE.Mesh(ACC_G, new THREE.MeshBasicMaterial({ map: t, alphaTest: .4, side: THREE.DoubleSide })); /* 與人物平面平行（Sprite 會跟著鏡頭俯角傾斜，下緣穿到臉前面） */ const [x, y, z, sc] = ACC_FIX[it.id] || ACC_POS[sl]; sp.position.set(x, y, z); sp.scale.set(sc, sc, 1);
+        const sp = new THREE.Mesh(ACC_G, new THREE.MeshBasicMaterial({ map: t, alphaTest: .4, side: THREE.DoubleSide })); /* 與人物平面平行（Sprite 會跟著鏡頭俯角傾斜，下緣穿到臉前面） */ const [x, y, z, sc] = sl === 'm' && lk.mf ? [.015, 1.02, .05, .5] : ACC_FIX[it.id] || ACC_POS[sl]; // mf：面具戴在臉上（夜狐）
+         sp.position.set(x, y, z); sp.scale.set(sc, sc, 1);
         sp.userData.slot = sl; sp.userData.y = y; this.accP.add(sp); if (sl === 'hat' || sl === 'hs' || sl === 'm') this.accG.add(new THREE.Object3D()); if (sl === 'w') this.waistG.add(new THREE.Object3D()); }
       return; }
     const icon = (e, par, x, y, s = .32) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.font = '52px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 36);
@@ -189,7 +190,7 @@ export class SChara {
     { const e = (act || k < 3) && this.A.meta.fc && this.A.meta.fc[idx]; /* 斜後方、背面看不到臉；側面只用朝向那側的眼睛 */
       if (e) { const xr = e[2] / fw, xl = !act && k === 2 ? xr : e[1] / fw; this.u.uFc.value.set(e[0] / fh, xl, xr, e[3] / fw); this.u.uEh.value = (e[4] || e[3]) / fh; this.u.uBlink.value = (this.t + (this.bk || (this.bk = 1 + Math.random() * 3))) % 4.3 < .14 || this.blinkTest ? 1 : 0; } else this.u.uFc.value.w = 0; }
     this.mesh.position.y = bob; this.mesh.rotation.z = sway; this.u.uStep.value = step;
-    if (this.accP && this.accP.children.length) { this.accP.scale.x = flip && !act ? -1 : 1; for (const sp of this.accP.children) { const sl = sp.userData.slot; sp.visible = !(k === 4 && !act && (sl === 'hs' || sl === 'm' || sl === 'w' || (sl === 'c' && sp.scale.x < .9))); sp.material.color.copy(SPR_LIGHT.value); if (sl === 'hat' || sl === 'hs' || sl === 'm') sp.position.y = sp.userData.y + this._eyeY(idx) - EYE0; } }
+    if (this.accP && this.accP.children.length) { this.accP.scale.x = flip && !act ? -1 : 1; for (const sp of this.accP.children) { const sl = sp.userData.slot; sp.visible = !(k === 4 && !act && (sl === 'hs' || sl === 'm' || sl === 'w' || (sl === 'c' && sp.scale.x < .9))); sp.material.color.copy(SPR_LIGHT.value); if (sl === 'm' && this.look && this.look.mf) { sp.visible = act || k < 3; sp.position.x = act ? .015 : [.015, .04, .09, 0, 0][k]; } if (sl === 'hat' || sl === 'hs' || sl === 'm') sp.position.y = sp.userData.y + this._eyeY(idx) - EYE0; } }
   }
 }
 // 名牌、說話泡泡、表情符號、人力車：直接沿用 3D 人物的做法

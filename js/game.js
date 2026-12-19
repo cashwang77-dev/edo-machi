@@ -5,28 +5,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildWorld, walkable, heightAt } from './world.js?v=202612151614';
-import { RIDE_Y } from './chara.js?v=202612151614';
-import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612151614';
-import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612151614';
-import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612151614';
-import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612151614';
-import { Net } from './net.js?v=202612151614';
-import { cleanText } from './filter.js?v=202612151614';
-import { SND } from './audio.js?v=202612151614';
-import * as TX from './tex.js?v=202612151614';
-import * as P from './prog.js?v=202612151614';
-import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612151614';
-import * as AD from './adventure.js?v=202612151614';
-import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612151614';
-import * as F from './fishing.js?v=202612151614';
-import * as HM from './home.js?v=202612151614';
-import * as HN from './hanamachi.js?v=202612151614';
-import * as JB from './jobs.js?v=202612151614';
-import * as FM from './farm.js?v=202612151614';
-import * as ON from './onsen.js?v=202612151614';
-import * as SO from './social.js?v=202612151614';
-import { updBoats } from './kashi.js?v=202612151614';
+import { buildWorld, walkable, heightAt } from './world.js?v=202612191923';
+import { RIDE_Y } from './chara.js?v=202612191923';
+import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612191923';
+import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612191923';
+import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612191923';
+import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612191923';
+import { Net } from './net.js?v=202612191923';
+import { cleanText } from './filter.js?v=202612191923';
+import { SND } from './audio.js?v=202612191923';
+import * as TX from './tex.js?v=202612191923';
+import * as P from './prog.js?v=202612191923';
+import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612191923';
+import * as AD from './adventure.js?v=202612191923';
+import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612191923';
+import * as F from './fishing.js?v=202612191923';
+import * as HM from './home.js?v=202612191923';
+import * as HN from './hanamachi.js?v=202612191923';
+import * as JB from './jobs.js?v=202612191923';
+import * as FM from './farm.js?v=202612191923';
+import * as ON from './onsen.js?v=202612191923';
+import * as SO from './social.js?v=202612191923';
+import { updBoats } from './kashi.js?v=202612191923';
+import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612191923';
 
 const SERVER = new URLSearchParams(location.search).has('test') ? '' : (new URLSearchParams(location.search).get('server') || window.EDO_SERVER || '');
 const QS = new URLSearchParams(location.search);
@@ -114,7 +115,7 @@ async function relogin(gm) { // 遊戲中切換 GM／一般玩家：同一條街
   G.online = true; updCount(); toast(gm ? '👑 已切換為 GM 身份' : '🚶 已切換為一般玩家，祝你玩得開心！', 3000);
 }
 function isNight() { const h = tday() * 24; return h < 5.5 || h > 18.5; }
-function tday() { if (QS.has('t')) return +QS.get('t'); return (twDay() + G.timeOff + 1) % 1; }
+function tday() { if (G.storyT != null) return G.storyT; if (QS.has('t')) return +QS.get('t'); return (twDay() + G.timeOff + 1) % 1; }
 const sfx = (() => { let ac; return (f = 660, d = .12, type = 'sine', v = .08) => { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} }; })();
 
 // ---------- 輸入 ----------
@@ -372,6 +373,7 @@ function act() {
   else if (near.type === 'bed') FM.openBed(near.spot.i);
   else if (near.type === 'onsen') ON.enterPool(near.spot.i);
   else if (near.type === 'adv') AD.spot(near.spot);
+  else if (near.type === 'story') storySpot(near.spot);
   else if (near.type === 'ryokan') ON.openRyokan();
   else if (near.type === 'gather') ON.doGather(near.spot);
   else if (near.type === 'yoichi') ON.openYoichi(near.spot.i);
@@ -1495,6 +1497,7 @@ async function start() {
   F.initFishing({ G, P, gameModal, toast, addMoney, show, closePanels, SND, isNight, announceSelf: (s, n) => announce(s, n) });
   initGuide({ G, P, W, scene, toast, addMoney, sfx, store, QS, startGoto, goTarget });
   AD.initAdv({ G, P, W, scene, toast, addMoney, afford, show, closePanels, SND, store, makeNPC, randomLook, isNight, typing, announce, log: s => logLine(esc(s)), warp: (x, z) => { G.pos.set(x, 0, z); cam.tx = x; cam.tz = z; G.goto = null; } });
+  initStory({ G, P, W, TX, scene, camera, cam, keys, joy, renderer, toast, addMoney, show, closePanels, SND, sfx, store, QS, randomLook, startGoto, heightAt, okAt, prizeAcc, guiding, setSprCam, SPR_LIGHT, makeActor: lk => new NPCChara(lk, '') });
   if (!store.get('helped', false) && !G.shot && !QS.has('nohelp') && !guiding()) show('#help'); store.set('helped', true); // 新手改由新手之路帶，說明書按 ？ 再看
   if ('serviceWorker' in navigator && !QS.has('test') && (location.protocol === 'https:' || QS.has('sw'))) navigator.serviceWorker.register('sw.js').catch(() => { }); // 離線快取，回訪秒開
   if (QS.has('openmap')) setTimeout(() => openMap(QS.get('openmap') || undefined), 1500);
@@ -1652,7 +1655,7 @@ function update(dt) {
     SND.update(dt, tday(), W.night || 0, Math.max(0, Math.abs(G.pos.x - 125) - 13), near, Math.abs(G.pos.z) < 12 && G.pos.x > -100 && G.pos.x < 104);
     callTick(dt); peddlerTick(dt); updMatsuri(dt); festNotice();
   }
-  updBoats(W, dt); FM.farmUpdate(dt); ON.onsenUpdate(dt); if (G.mode !== 'title') JB.jobUpdate(dt); W.update(dt, time, tday(), G.me ? G.me.root.position : new THREE.Vector3(), camera.position, quality); updWeather(dt, time, W, scene, camera, AD.inCave()); updGuide(dt, time); AD.updAdv(dt, time, camera);
+  updBoats(W, dt); FM.farmUpdate(dt); ON.onsenUpdate(dt); if (G.mode !== 'title') JB.jobUpdate(dt); W.update(dt, time, tday(), G.me ? G.me.root.position : new THREE.Vector3(), camera.position, quality); updWeather(dt, time, W, scene, camera, AD.inCave()); updGuide(dt, time); AD.updAdv(dt, time, camera); updStory(dt, time);
   { const n = W.night || 0; SPR_LIGHT.value.setRGB(1.02 - .5 * n, 1 - .52 * n, .97 - .42 * n); } // 立繪亮度跟晝夜
   if (bloom) bloom.strength = .18 + W.night * .55;
 }
@@ -1937,8 +1940,14 @@ async function runTest() {
     { const cv = $('#pgc'); const t0 = performance.now(); while (!$('#pg').classList.contains('hide') && performance.now() - t0 < 60000) { const m = window.__maiko; if (m) for (const n of m.notes) if (!n.done && Math.abs((performance.now() - m.start) / 1000 - n.t) < .05) { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + (n.lane + .5) / 3 * r.width, clientY: r.top + 10 })); } await sleep(8); }
       ok((window.__maiko || {}).hit >= 12, '舞妓打工命中 ' + (window.__maiko || {}).hit); }
   };
+  const storyTest = async () => { // 捕物帳：六章自動跑完＋番屋小案
+    ST.set(0); for (let i = 0; i < ST.STEPS.length; i++) { ok(ST.S.step === i, '捕物帳第 ' + (i + 1) + ' 步'); let g = 0; while (ST.S.step === i && g++ < 8) { const p = ST.pts[0]; G.pos.set(p.x, 0, p.z); ok(await until(() => near && near.type === 'story' && near.spot.p === p.p, 4000), '　互動點 ' + p.p.id); act(); await until(() => !ST.C.on, 120000); } }
+    ok(ST.S.done === 1 && G.mode === 'walk' && !G.shot && G.storyT == null, '捕物帳通關並回到一般模式'); ok(ST.S.clues.length === 9, '九條線索 ' + ST.S.clues.length); await sleep(300);
+    ST.C.on = false; await ST.startCase(); ok(ST.hunt && ST.hunt.ids.filter(i => ST.C.cast[i].guilty).length === 1, '番屋小案'); const c = ST.C.cast[ST.hunt.ids.find(i => ST.C.cast[i].guilty)].root.position; G.pos.set(c.x + .8, 0, c.z); ok(await until(() => near && near.spot && near.spot.sus, 4000), '嫌犯互動點'); act(); await until(() => !ST.C.on && !ST.hunt, 8000); ok(!ST.hunt && ST.S.solved >= 1, '抓到犯人');
+  };
   try {
     await sleep(600); setMoney(2000);
+    if (QS.get('only') === 'story') { await storyTest(); throw { done: 1 }; }
     if (QS.get('only') === 'kashi') { await kashiTest(); throw { done: 1 }; }
     const soba = W.shops.find(s => s.def.id === 'soba');
     G.pos.set(soba.front.x, 0, soba.front.z);
@@ -2025,4 +2034,4 @@ async function runTest() {
   const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:8px;top:50px;z-index:99;background:rgba(255,255,255,.92);font-size:15px;padding:8px;margin:0'; d.textContent = (fail ? 'FAIL\n' : 'PASS\n') + log.join('\n'); document.body.appendChild(d);
 }
 if (QS.get('test') === 'flow') { store.set('helped', true); const go = () => (W && G.me) ? setTimeout(runTest, 1500) : setTimeout(go, 300); setTimeout(go, 300); } // 等世界建好再測
-window.EDO = { RIDE, flood, pathFrom, routeTo, lineOK, CABS, openRide, okAt, switchRoom, startRide, hailRide, gmRide, drawRide, G, walkable, upd: dt => update(dt), render, renderer, scene, NPCS, keepers, step: n => { for (let i = 0; i < n; i++) update(1 / 30); render(); }, SND, openCard, openGM, camera, setHeld, get W() { return W; }, openShop, sitAt, openMenu, order, startMG, claim, cam };
+window.EDO = { ST, RIDE, flood, pathFrom, routeTo, lineOK, CABS, openRide, okAt, switchRoom, startRide, hailRide, gmRide, drawRide, G, walkable, upd: dt => update(dt), render, renderer, scene, NPCS, keepers, step: n => { for (let i = 0; i < n; i++) update(1 / 30); render(); }, SND, openCard, openGM, camera, setHeld, get W() { return W; }, openShop, sitAt, openMenu, order, startMG, claim, cam };

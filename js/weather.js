@@ -34,6 +34,7 @@ function sample() {
   const k = kindAt(i), a = KINDS[kindAt(i - 1)], b = KINDS[k], e = window.__wx != null ? 1 : ss(f);
   WX.kind = k; WX.name = b.n; WX.icon = b.icon;
   WX.cloud = a.c + (b.c - a.c) * e; WX.rain = a.r + (b.r - a.r) * e; WX.snow = a.s + (b.s - a.s) * e; WX.thunder = a.th + (b.th - a.th) * e;
+  if (A.G.storyT != null) { WX.cloud = .2; WX.rain = WX.snow = WX.thunder = 0; } // 過場固定好天氣
   WX.left = (i + 1) * SEG - now; WX.next = KINDS[kindAt(i + 1)];
 }
 
