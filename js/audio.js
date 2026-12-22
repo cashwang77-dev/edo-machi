@@ -1,4 +1,4 @@
-// 江戶町 聲音：和風配樂（白天／夜晚交叉淡入）、環境音、鐘聲、風鈴、掌櫃叫賣（語音）
+// 江戶町 聲音：和風配樂（白天／夜晚交叉淡入）、環境音、鐘聲、風鈴
 const store = { get(k, d) { try { const v = localStorage.getItem('edo_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('edo_' + k, JSON.stringify(v)); } catch (e) {} } };
 
 export const SND = {
@@ -36,7 +36,6 @@ export const SND = {
     if (!this.ac) return;
     if (k === 'music') this.musicG.gain.setTargetAtTime(v ? this.vol.music : 0, this.ac.currentTime, .3);
     if (k === 'sfx') this.sfxG.gain.setTargetAtTime(v ? 1 : 0, this.ac.currentTime, .3);
-    if (k === 'call' && !v && window.speechSynthesis) speechSynthesis.cancel();
   },
   // 每幀呼叫：t＝一天中的時間 0~1、night＝夜晚程度 0~1、river＝離河距離、crowd＝附近人數
   update(dt, t, night, river, crowd, nearShop) {
@@ -140,16 +139,4 @@ export const SND = {
     g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(.12 * vol, t + .25); g2.gain.exponentialRampToValueAtTime(.001, t + 1.3); s2.connect(f2).connect(g2).connect(this.sfxG); s2.start(t); s2.stop(t + 1.4);
   },
   noiseBuf() { if (this._nb) return this._nb; const ac = this.ac, b = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return this._nb = b; },
-  // 叫賣：用瀏覽器語音念日文，沒有日文語音就念中文
-  voices: null,
-  call(ja, zh, vol = 1, pitch = 1) {
-    if (!isFinite(vol)) vol = .5; if (!isFinite(pitch)) pitch = 1; pitch = Math.max(.5, Math.min(1.8, pitch));
-    if (!this.on.call || !window.speechSynthesis || vol < .05) return;
-    if (!this.voices || !this.voices.length) this.voices = speechSynthesis.getVoices();
-    const jv = this.voices.find(v => /^ja/i.test(v.lang)), zv = this.voices.find(v => /^zh[-_](TW|HK)/i.test(v.lang)) || this.voices.find(v => /^zh/i.test(v.lang));
-    const u = new SpeechSynthesisUtterance(jv ? ja : zh); const v = jv || zv; if (!v) return;
-    u.voice = v; u.lang = v.lang; u.volume = Math.min(1, vol) * .9; u.pitch = pitch; u.rate = jv ? .95 : 1;
-    speechSynthesis.speak(u);
-  },
 };
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { SND.voices = speechSynthesis.getVoices(); };

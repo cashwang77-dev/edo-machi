@@ -5,29 +5,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildWorld, walkable, heightAt } from './world.js?v=202612191923';
-import { RIDE_Y } from './chara.js?v=202612191923';
-import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612191923';
-import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612191923';
-import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612191923';
-import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612191923';
-import { Net } from './net.js?v=202612191923';
-import { cleanText } from './filter.js?v=202612191923';
-import { SND } from './audio.js?v=202612191923';
-import * as TX from './tex.js?v=202612191923';
-import * as P from './prog.js?v=202612191923';
-import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612191923';
-import * as AD from './adventure.js?v=202612191923';
-import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612191923';
-import * as F from './fishing.js?v=202612191923';
-import * as HM from './home.js?v=202612191923';
-import * as HN from './hanamachi.js?v=202612191923';
-import * as JB from './jobs.js?v=202612191923';
-import * as FM from './farm.js?v=202612191923';
-import * as ON from './onsen.js?v=202612191923';
-import * as SO from './social.js?v=202612191923';
-import { updBoats } from './kashi.js?v=202612191923';
-import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612191923';
+import { buildWorld, walkable, heightAt } from './world.js?v=202612222025';
+import { RIDE_Y } from './chara.js?v=202612222025';
+import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612222025';
+import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612222025';
+import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612222025';
+import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612222025';
+import { Net } from './net.js?v=202612222025';
+import { cleanText } from './filter.js?v=202612222025';
+import { SND } from './audio.js?v=202612222025';
+import * as TX from './tex.js?v=202612222025';
+import * as P from './prog.js?v=202612222025';
+import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612222025';
+import * as AD from './adventure.js?v=202612222025';
+import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612222025';
+import * as F from './fishing.js?v=202612222025';
+import * as HM from './home.js?v=202612222025';
+import * as HN from './hanamachi.js?v=202612222025';
+import * as JB from './jobs.js?v=202612222025';
+import * as FM from './farm.js?v=202612222025';
+import * as ON from './onsen.js?v=202612222025';
+import * as SO from './social.js?v=202612222025';
+import { updBoats } from './kashi.js?v=202612222025';
+import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612222025';
 
 const SERVER = new URLSearchParams(location.search).has('test') ? '' : (new URLSearchParams(location.search).get('server') || window.EDO_SERVER || '');
 const QS = new URLSearchParams(location.search);
@@ -1207,7 +1207,7 @@ function updKids(dt) {
   }
 }
 
-// ---------- 掌櫃叫賣 ----------
+// ---------- 掌櫃叫賣（只有頭上字幕，不出聲） ----------
 const CALLS = {
   soba: ['そば〜、あったかいそばはいかが〜', '熱騰騰的蕎麥麵喔～'], chaya: ['いらっしゃい、お茶でも一服どうぞ〜', '進來喝杯茶歇歇腳吧～'],
   sushi: ['へい、らっしゃい！握りたてだよ！', '現捏的壽司喔！'], tempura: ['揚げたての天ぷら、いかがっすか〜', '剛炸好的天婦羅～'],
@@ -1225,10 +1225,9 @@ function callTick(dt) {
   const cands = W.shops.filter(s => !G.owners[s.def.id] && CALLS[s.def.id] && (callCD[s.def.id] || 0) < performance.now() / 1000)
     .map(s => [s, Math.hypot(s.front.x - G.pos.x, s.front.z - G.pos.z)]).filter(([, d]) => d < 28).sort((a, b) => a[1] - b[1]);
   if (!cands.length || Math.random() < .15) return;
-  const [s, d] = cands[Math.floor(Math.random() * Math.min(2, cands.length))]; const [ja, zh] = CALLS[s.def.id];
+  const [s] = cands[Math.floor(Math.random() * Math.min(2, cands.length))]; const zh = CALLS[s.def.id][1];
   callCD[s.def.id] = performance.now() / 1000 + 14 + Math.random() * 14; callGlobal = 3.5 + Math.random() * 3.5;
   const k = keepers[s.def.id]; if (k) { k.say(zh, 3.5); k.play(7); setTimeout(() => k.play(0), 1200); }
-  SND.call(ja, zh, 1 - d / 30, .9 + (Math.abs(Math.round(s.front.x)) % 7) / 30);
 }
 // 棒手振り：挑扁擔沿街叫賣的小販（由路過的町人喊）
 const PEDDLERS = [['きんぎょ〜え〜、きんぎょ〜', '金魚喔～賣金魚～'], ['いわし〜、いわしこ〜', '沙丁魚～新鮮的沙丁魚～'], ['なっと〜、なっと〜', '納豆～納豆喔～'], ['ふうりん〜、ふうりん〜', '風鈴～涼快的風鈴～'], ['あまざけ〜、あまいあまざけ〜', '甜酒釀～甜甜的甘酒～'], ['たけや〜、さおだけ〜', '竹竿～賣竹竿～'], ['しゃぼん玉〜、玉や〜', '泡泡～吹泡泡喔～']];
@@ -1236,8 +1235,8 @@ let pedT = 6;
 function peddlerTick(dt) {
   pedT -= dt; if (pedT > 0) return; pedT = 9 + Math.random() * 9;
   const c = NPCS.filter(n => n.ch.root.visible && n.st === 'walk' && n.ch.root.position.distanceTo(G.pos) < 24); if (!c.length) return;
-  const n = c[Math.floor(Math.random() * c.length)], [ja, zh] = PEDDLERS[Math.floor(Math.random() * PEDDLERS.length)], d = n.ch.root.position.distanceTo(G.pos);
-  n.ch.say(zh, 3.5); SND.call(ja, zh, 1 - d / 28, .85 + Math.random() * .3);
+  const n = c[Math.floor(Math.random() * c.length)], zh = PEDDLERS[Math.floor(Math.random() * PEDDLERS.length)][1];
+  n.ch.say(zh, 3.5);
 }
 // 祭典前一分鐘提醒
 let festWarned = 0;
