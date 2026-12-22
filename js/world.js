@@ -1,17 +1,17 @@
 // 江戶町 3D 世界
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TX from './tex.js?v=202612222025';
-import { SHOPS, STREET } from './shops.js?v=202612222025';
-import { buildTemple } from './temple.js?v=202612222025';
-import { buildMeisho, KINKAKU_POND } from './meisho.js?v=202612222025';
-import { buildMeisho2, walkSouth } from './meisho2.js?v=202612222025';
-import { buildKashi, walkKashi } from './kashi.js?v=202612222025';
-import { buildHomeArea, walkHome } from './home.js?v=202612222025';
-import { buildHana, walkHana } from './hanamachi.js?v=202612222025';
-import { walkForest, walkCave } from './adventure.js?v=202612222025';
-import { buildFarm, walkFarm } from './farm.js?v=202612222025';
-import { buildOnsen, buildYoichi, walkOnsen } from './onsen.js?v=202612222025';
+import * as TX from './tex.js?v=202612222051';
+import { SHOPS, STREET } from './shops.js?v=202612222051';
+import { buildTemple } from './temple.js?v=202612222051';
+import { buildMeisho, KINKAKU_POND } from './meisho.js?v=202612222051';
+import { buildMeisho2, walkSouth } from './meisho2.js?v=202612222051';
+import { buildKashi, walkKashi } from './kashi.js?v=202612222051';
+import { buildHomeArea, walkHome } from './home.js?v=202612222051';
+import { buildHana, walkHana } from './hanamachi.js?v=202612222051';
+import { walkForest, walkCave } from './adventure.js?v=202612222051';
+import { buildFarm, walkFarm } from './farm.js?v=202612222051';
+import { buildOnsen, buildYoichi, walkOnsen } from './onsen.js?v=202612222051';
 
 const PI = Math.PI;
 export const ARCH = x => (x > 110 && x < 140) ? 1.7 * Math.sin(PI * (x - 110) / 30) : 0;
@@ -47,6 +47,45 @@ const C = {
   bark: () => std('bark', { color: '#4a3a30', roughness: 1 }),
 };
 
+// 無貼圖、不發光、不透明的材質：顏色存進頂點，同一區塊只畫一次（?nomerge 可關掉比較）
+const VMAT = {}; const NOMERGE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nomerge');
+function vKey(m) {
+  if (NOMERGE || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.transparent || m.alphaTest || m.vertexColors || !m.fog || m.wireframe || Object.keys(m.userData).length) return null;
+  if (m.map || m.normalMap || m.bumpMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.aoMap || m.envMap || m.emissive.getHex() !== 0) return null;
+  return m.side + (m.flatShading ? 'f' : '');
+}
+function vMat(k, src) {
+  if (VMAT[k]) return VMAT[k];
+  const m = VMAT[k] = new THREE.MeshStandardMaterial({ vertexColors: true, side: src.side, flatShading: src.flatShading }); m.name = 'vmerge' + k;
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRM; varying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
+  };
+  m.customProgramCacheKey = () => 'vmerge'; return m;
+}
+// 貼圖陣列：回傳 [分組鍵]，不適用回傳 null
+function aKey(m) {
+  if (NOMERGE || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || !m.map || m.transparent || m.alphaTest || m.vertexColors || !m.fog || m.wireframe) return null;
+  if (m.normalMap || m.bumpMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.aoMap || m.envMap || Object.keys(m.userData).some(k => k !== 'k')) return null;
+  const t = m.map, im = t.image, e = m.emissiveMap; if (!im || !im.width || im.width > 512 || im.height > 512 || !t.flipY || t.rotation) return null;
+  if (e && (e.image !== im || e.repeat.x !== t.repeat.x || e.repeat.y !== t.repeat.y || !e.offset.equals(t.offset) || e.colorSpace !== t.colorSpace)) return null; if (!e && m.emissive.getHex() !== 0) return null;
+  return [im.width, im.height, t.wrapS, t.wrapT, t.colorSpace, t.anisotropy, t.minFilter, t.magFilter, m.side, m.flatShading ? 1 : 0, e ? 'e' + m.emissive.getHex() + '_' + (m.userData.k ?? 'c' + m.emissiveIntensity) : ''].join('_');
+}
+function arrMat(src, mats) {
+  const t0 = src.map, w = t0.image.width, h = t0.image.height, imgs = [...new Set(mats.map(m => m.map.image))], size = w * h * 4; let buf = null;
+  const build = () => { if (buf) return buf; const data = new Uint8Array(size * imgs.length);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true });
+  imgs.forEach((im, i) => { g.clearRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); data.set(g.getImageData(0, 0, w, h).data, i * size); }); cv.width = cv.height = 0; return buf = data; };
+  const tx = new THREE.DataArrayTexture(null, w, h, imgs.length); Object.defineProperty(tx.image, 'data', { get: build, set() {}, configurable: true }); tx.onUpdate = () => { buf = null; }; /* 用到才產生、上傳完就放掉；顯示卡重置時會自動重做 */ tx.format = THREE.RGBAFormat; tx.colorSpace = t0.colorSpace; tx.wrapS = t0.wrapS; tx.wrapT = t0.wrapT; tx.minFilter = t0.minFilter; tx.magFilter = t0.magFilter; tx.anisotropy = t0.anisotropy; tx.generateMipmaps = true; tx.needsUpdate = true;
+  const em = !!src.emissiveMap, m = new THREE.MeshStandardMaterial({ vertexColors: true, side: src.side, flatShading: src.flatShading }); m.name = 'amerge' + w + 'x' + h + (em ? 'E' : '');
+  if (em) { m.emissive.copy(src.emissive); m.emissiveIntensity = src.emissiveIntensity; if (src.userData.k !== undefined) { m.userData.k = src.userData.k; GLOW.push(m); } }
+  m.onBeforeCompile = s => {
+    s.uniforms.uArr = { value: tx };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRM; attribute vec3 aUL; varying vec2 vRM; varying vec2 vAU; flat varying float vAL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM; vAU = aUL.xy; vAL = aUL.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2DArray uArr; varying vec2 vRM; varying vec2 vAU; flat varying float vAL;').replace('#include <map_fragment>', 'vec4 arrC = texture(uArr, vec3(vAU, floor(vAL + .5))); diffuseColor *= arrC;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;').replace('#include <emissivemap_fragment>', em ? 'totalEmissiveRadiance *= arrC.rgb;' : '');
+  };
+  m.customProgramCacheKey = () => 'amerge' + (em ? 'E' : ''); return { m, layer: x => imgs.indexOf(x.map.image) };
+}
 class Batcher {
   constructor() { this.m = new Map(); }
   add(geo, mat, mx) {
@@ -69,6 +108,9 @@ class Batcher {
   finish(scene) {
     // 依位置切成 CELL 公尺一區再合併：鏡頭與影子都能裁掉看不到的區塊（大物件如地面、富士山留在同一塊）
     const CELL = 110; // 極小扁平物件（≤12 面：暖簾/看板/幟）不投影，省陰影繪製
+    const VM = new Map(); const still = mesh => { mesh.updateMatrixWorld(true); mesh.matrixAutoUpdate = false; mesh.matrixWorldAutoUpdate = false; scene.add(mesh); };
+    const AK = new Map(), AM = new Map(); for (const mat of this.m.keys()) { const k = aKey(mat); if (k) { if (!AK.has(k)) AK.set(k, []); AK.get(k).push(mat); } }
+    for (const [k, ms] of AK) if (ms.length > 1) { const a = arrMat(ms[0], ms); for (const m of ms) AM.set(m, { k, m: a.m, layer: a.layer(m) }); }
     for (const [mat, list] of this.m) {
       const cells = new Map();
       for (const g of list) {
@@ -77,9 +119,24 @@ class Batcher {
         if (!cells.has(key)) cells.set(key, []); cells.get(key).push(g);
       }
       for (const [key, gs] of cells) {
-        const g = mergeGeometries(gs, false); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, mat);
-        const ntri = (g.index ? g.index.count : g.attributes.position.count) / 3; mesh.castShadow = !mat.userData.noShadow && ntri > 12; mesh.receiveShadow = true; mesh.frustumCulled = key !== 'big'; scene.add(mesh);
+        const g = mergeGeometries(gs, false); g.computeBoundingSphere(); const ntri = (g.index ? g.index.count : g.attributes.position.count) / 3; const am = AM.get(mat), vk = am ? am.k : vKey(mat);
+        if (vk !== null) {
+          const n = g.attributes.position.count, col = new Uint16Array(n * 3), rm = new Uint16Array(n * 2), c = mat.color, q = v => Math.round(Math.min(1, Math.max(0, v)) * 65535);
+          for (let i = 0; i < n; i++) { col[i * 3] = q(c.r); col[i * 3 + 1] = q(c.g); col[i * 3 + 2] = q(c.b); rm[i * 2] = q(mat.roughness); rm[i * 2 + 1] = q(mat.metalness); }
+          if (am) { /* 貼圖座標＋層號；陣列貼圖不能翻轉 Y，改翻座標 */
+            const uv = g.attributes.uv, ul = new Float32Array(n * 3), t = mat.map; t.updateMatrix(); const v = new THREE.Vector2();
+            for (let i = 0; i < n; i++) { v.set(uv.getX(i), uv.getY(i)).applyMatrix3(t.matrix); ul[i * 3] = v.x; ul[i * 3 + 1] = 1 - v.y; ul[i * 3 + 2] = am.layer; }
+            g.setAttribute('aUL', new THREE.BufferAttribute(ul, 3));
+          }
+          g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('aRM', new THREE.BufferAttribute(rm, 2, true));
+          const id = [vk, key, ntri > 12 ? 1 : 0].join('|'); if (!VM.has(id)) VM.set(id, { m: am ? am.m : vMat(vk, mat), key, cast: ntri > 12, gs: [] }); VM.get(id).gs.push(g); continue;
+        }
+        const mesh = new THREE.Mesh(g, mat);
+        mesh.castShadow = !mat.userData.noShadow && ntri > 12; mesh.receiveShadow = true; mesh.frustumCulled = key !== 'big'; still(mesh);
       }
+    }
+    for (const { m, key, cast, gs } of VM.values()) {
+      const g = mergeGeometries(gs, false); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = key !== 'big'; still(mesh);
     }
   }
 }

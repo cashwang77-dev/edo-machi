@@ -5,29 +5,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildWorld, walkable, heightAt } from './world.js?v=202612222025';
-import { RIDE_Y } from './chara.js?v=202612222025';
-import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612222025';
-import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612222025';
-import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612222025';
-import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612222025';
-import { Net } from './net.js?v=202612222025';
-import { cleanText } from './filter.js?v=202612222025';
-import { SND } from './audio.js?v=202612222025';
-import * as TX from './tex.js?v=202612222025';
-import * as P from './prog.js?v=202612222025';
-import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612222025';
-import * as AD from './adventure.js?v=202612222025';
-import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612222025';
-import * as F from './fishing.js?v=202612222025';
-import * as HM from './home.js?v=202612222025';
-import * as HN from './hanamachi.js?v=202612222025';
-import * as JB from './jobs.js?v=202612222025';
-import * as FM from './farm.js?v=202612222025';
-import * as ON from './onsen.js?v=202612222025';
-import * as SO from './social.js?v=202612222025';
-import { updBoats } from './kashi.js?v=202612222025';
-import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612222025';
+import { buildWorld, walkable, heightAt } from './world.js?v=202612222051';
+import { RIDE_Y } from './chara.js?v=202612222051';
+import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612222051';
+import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612222051';
+import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612222051';
+import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612222051';
+import { Net } from './net.js?v=202612222051';
+import { cleanText } from './filter.js?v=202612222051';
+import { SND } from './audio.js?v=202612222051';
+import * as TX from './tex.js?v=202612222051';
+import * as P from './prog.js?v=202612222051';
+import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612222051';
+import * as AD from './adventure.js?v=202612222051';
+import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612222051';
+import * as F from './fishing.js?v=202612222051';
+import * as HM from './home.js?v=202612222051';
+import * as HN from './hanamachi.js?v=202612222051';
+import * as JB from './jobs.js?v=202612222051';
+import * as FM from './farm.js?v=202612222051';
+import * as ON from './onsen.js?v=202612222051';
+import * as SO from './social.js?v=202612222051';
+import { updBoats } from './kashi.js?v=202612222051';
+import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612222051';
 
 const SERVER = new URLSearchParams(location.search).has('test') ? '' : (new URLSearchParams(location.search).get('server') || window.EDO_SERVER || '');
 const QS = new URLSearchParams(location.search);
@@ -1659,8 +1659,13 @@ function update(dt) {
   if (bloom) bloom.strength = .18 + W.night * .55;
 }
 let viewOff = 0;
-let viewOffX = 0;
-function updViewOffset() {
+let viewOffX = 0, voN = 0, voT = 0, voX = 0;
+function updViewOffset() { /* 量版面會強制重排：每 6 格量一次，中間只做平滑 */
+  if (voN++ % 6 === 0) measureView();
+  viewOff += (voT - viewOff) * .15; viewOffX += (voX - viewOffX) * .15;
+  if (viewOff > 1 || viewOffX < -1) camera.setViewOffset(innerWidth, innerHeight, viewOffX, viewOff, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+}
+function measureView() {
   let target = 0, tx = 0;
   if (G.mode === 'title') { // 建立人物：把人物移到「面板沒擋到的空間」正中央（直式往上、橫式往右）
     const c = $('#title .card'); if (c && !$('#title').classList.contains('hide')) { const r = c.getBoundingClientRect();
@@ -1670,14 +1675,14 @@ function updViewOffset() {
   if (innerWidth <= 700 && G.mode !== 'title') {
     for (const id of ['#panel', '#mg', '#pcard', '#chatBox']) { const el = $(id); if (el && !el.classList.contains('hide')) { const r = el.getBoundingClientRect(); if (r.top > innerHeight * .35) target = Math.max(target, (innerHeight - r.top) * .55); } }
   }
-  document.body.classList.toggle('sheet', target > 0);
-  viewOff += (target - viewOff) * .15; viewOffX += (tx - viewOffX) * .15;
-  if (viewOff > 1 || viewOffX < -1) camera.setViewOffset(innerWidth, innerHeight, viewOffX, viewOff, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  document.body.classList.toggle('sheet', target > 0); voT = target; voX = tx;
 }
+let warmed = false; renderer.debug.checkShaderErrors = QS.has('test') || QS.has('shaderlog'); /* 逐一檢查會讓編譯變成排隊等；測試時才開 */
 let shadowF = 0; const PERF = new URLSearchParams(location.search).has('perf'); let perfF = 0, perfT = performance.now();
 if (PERF) renderer.info.autoReset = false;
 function render() { if (PERF) { renderer.info.reset(); perfF++; const n = performance.now(); if (n - perfT > 2000) { const i = renderer.info; let meshes = 0, chars = 0; scene.traverseVisible(o => { if (o.isMesh) meshes++; }); document.title = 'PERF ' + JSON.stringify({ fps: +(perfF * 1000 / (n - perfT)).toFixed(1), calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, meshes, npcs: NPCS.length, q: quality, drs: DRS.s, wx: WX.name }); perfF = 0; perfT = n; } }
   renderer.shadowMap.autoUpdate = quality !== 1; if (quality === 1) renderer.shadowMap.needsUpdate = (shadowF = (shadowF + 1) % 2) === 0 || G.mode === 'title'; // 中畫質：陰影隔格更新
+  if (!warmed) { warmed = true; renderer.compile(scene, camera); } /* 先把全部著色器一次送去編譯 */
   updViewOffset(); if (G.shot) { const v = G.shot; camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); } if (quality === 2 && composer) composer.render(); else renderer.render(scene, camera); }
 let miniT = 0, lodT = 0;
 let frameN = 0;
