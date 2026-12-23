@@ -1,6 +1,6 @@
 // 江戶町 3D 世界
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three';
 import * as TX from './tex.js?v=202612222051';
 import { SHOPS, STREET } from './shops.js?v=202612222051';
 import { buildTemple } from './temple.js?v=202612222051';
@@ -57,11 +57,7 @@ function vKey(m) {
 function vMat(k, src) {
   if (VMAT[k]) return VMAT[k];
   const m = VMAT[k] = new THREE.MeshStandardMaterial({ vertexColors: true, side: src.side, flatShading: src.flatShading }); m.name = 'vmerge' + k;
-  m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRM; varying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
-  };
-  m.customProgramCacheKey = () => 'vmerge'; return m;
+  m.userData.edo = {}; return m; // 粗糙／金屬度從頂點取（engine.js EDO_RM）
 }
 // 貼圖陣列：回傳 [分組鍵]，不適用回傳 null
 function aKey(m) {
@@ -79,13 +75,10 @@ function arrMat(src, mats) {
   const tx = new THREE.DataArrayTexture(null, w, h, imgs.length); Object.defineProperty(tx.image, 'data', { get: build, set() {}, configurable: true }); tx.onUpdate = () => { buf = null; }; /* 用到才產生、上傳完就放掉；顯示卡重置時會自動重做 */ tx.format = THREE.RGBAFormat; tx.colorSpace = t0.colorSpace; tx.wrapS = t0.wrapS; tx.wrapT = t0.wrapT; tx.minFilter = t0.minFilter; tx.magFilter = t0.magFilter; tx.anisotropy = t0.anisotropy; tx.generateMipmaps = true; tx.needsUpdate = true;
   const em = !!src.emissiveMap, m = new THREE.MeshStandardMaterial({ vertexColors: true, side: src.side, flatShading: src.flatShading }); m.name = 'amerge' + w + 'x' + h + (em ? 'E' : '');
   if (em) { m.emissive.copy(src.emissive); m.emissiveIntensity = src.emissiveIntensity; if (src.userData.k !== undefined) { m.userData.k = src.userData.k; GLOW.push(m); } }
-  m.onBeforeCompile = s => {
-    s.uniforms.uArr = { value: tx };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRM; attribute vec3 aUL; varying vec2 vRM; varying vec2 vAU; flat varying float vAL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM; vAU = aUL.xy; vAL = aUL.z;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2DArray uArr; varying vec2 vRM; varying vec2 vAU; flat varying float vAL;').replace('#include <map_fragment>', 'vec4 arrC = texture(uArr, vec3(vAU, floor(vAL + .5))); diffuseColor *= arrC;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;').replace('#include <emissivemap_fragment>', em ? 'totalEmissiveRadiance *= arrC.rgb;' : '');
-  };
-  m.customProgramCacheKey = () => 'amerge' + (em ? 'E' : ''); return { m, layer: x => imgs.indexOf(x.map.image) };
+  m.userData.edo = { arr: tx, em }; return { m, layer: x => imgs.indexOf(x.map.image) };
 }
+const CLOTH = new Map(); // 布料材質 → 固定邊（'top' 上緣、'pole' 旗竿側）；擺動量藏在貼圖層號的小數（正＝沿 z、負＝沿 x 飄）
+const cloth = (m, how) => { CLOTH.set(m, how); return m; };
 class Batcher {
   constructor() { this.m = new Map(); }
   add(geo, mat, mx) {
@@ -124,12 +117,12 @@ class Batcher {
           const n = g.attributes.position.count, col = new Uint16Array(n * 3), rm = new Uint16Array(n * 2), c = mat.color, q = v => Math.round(Math.min(1, Math.max(0, v)) * 65535);
           for (let i = 0; i < n; i++) { col[i * 3] = q(c.r); col[i * 3 + 1] = q(c.g); col[i * 3 + 2] = q(c.b); rm[i * 2] = q(mat.roughness); rm[i * 2 + 1] = q(mat.metalness); }
           if (am) { /* 貼圖座標＋層號；陣列貼圖不能翻轉 Y，改翻座標 */
-            const uv = g.attributes.uv, ul = new Float32Array(n * 3), t = mat.map; t.updateMatrix(); const v = new THREE.Vector2();
-            for (let i = 0; i < n; i++) { v.set(uv.getX(i), uv.getY(i)).applyMatrix3(t.matrix); ul[i * 3] = v.x; ul[i * 3 + 1] = 1 - v.y; ul[i * 3 + 2] = am.layer; }
+            const uv = g.attributes.uv, ul = new Float32Array(n * 3), t = mat.map, cl = CLOTH.get(mat), nr = g.attributes.normal; t.updateMatrix(); const v = new THREE.Vector2();
+            for (let i = 0; i < n; i++) { v.set(uv.getX(i), uv.getY(i)).applyMatrix3(t.matrix); ul[i * 3] = v.x; ul[i * 3 + 1] = 1 - v.y; ul[i * 3 + 2] = am.layer + (cl ? (cl === 'top' ? 1 - uv.getY(i) : uv.getX(i) * (1 - uv.getY(i) * .5)) * (Math.abs(nr.getX(i)) > Math.abs(nr.getZ(i)) ? -.4 : .4) : 0); }
             g.setAttribute('aUL', new THREE.BufferAttribute(ul, 3));
           }
           g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('aRM', new THREE.BufferAttribute(rm, 2, true));
-          const id = [vk, key, ntri > 12 ? 1 : 0].join('|'); if (!VM.has(id)) VM.set(id, { m: am ? am.m : vMat(vk, mat), key, cast: ntri > 12, gs: [] }); VM.get(id).gs.push(g); continue;
+          const cast = ntri > 12 && !CLOTH.has(mat), id = [vk, key, cast ? 1 : 0].join('|'); if (!VM.has(id)) VM.set(id, { m: am ? am.m : vMat(vk, mat), key, cast, gs: [] }); VM.get(id).gs.push(g); continue;
         }
         const mesh = new THREE.Mesh(g, mat);
         mesh.castShadow = !mat.userData.noShadow && ntri > 12; mesh.receiveShadow = true; mesh.frustumCulled = key !== 'big'; still(mesh);
@@ -183,7 +176,7 @@ function house(o) {
   for (const s of [-1, 1]) { g.add(M(boxG(.2, H1, d), pl, s * (w / 2 - .1), H1 / 2, -d / 2)); g.add(M(boxG(.24, 1.1, d), wd, s * (w / 2 - .1), .85, -d / 2)); }
   if (!o.shop) {
     g.add(M(boxG(w - .5, 2.55, .1), C.lat(), 0, .4 + 1.27, -.45));
-    if (r() < .5) { const t = norenTex(['御', '宿', '米', '油', '薬', '酒', '炭', '紙'][Math.floor(r() * 8)], ['#24406e', '#5a3420', '#2c2c34', '#3b6a5a'][Math.floor(r() * 4)]); const m = std('nor' + t.uuid, { map: t, side: THREE.DoubleSide }); g.add(M(new THREE.PlaneGeometry(Math.min(2.4, w - 1), .8), m, 0, 2.45, -.3)); }
+    if (r() < .5) { const t = norenTex(['御', '宿', '米', '油', '薬', '酒', '炭', '紙'][Math.floor(r() * 8)], ['#24406e', '#5a3420', '#2c2c34', '#3b6a5a'][Math.floor(r() * 4)]); const m = std('nor' + t.uuid, { map: t, side: THREE.DoubleSide }); g.add(M(new THREE.PlaneGeometry(Math.min(2.4, w - 1), .8, 6, 3), cloth(m, 'top'), 0, 2.45, -.3)); }
   }
   // 屋頂
   const a = two ? .48 : .42;
@@ -282,7 +275,7 @@ function shopHouse(def, rand) {
   // 暖簾・のれん
   const nm = std('noren' + def.id, { map: norenTex(def.sign, def.noren), side: THREE.DoubleSide, roughness: 1 });
   if (def.rope) for (let x = -w / 2 + 1; x < w / 2 - 1; x += .12) g.add(M(new THREE.CylinderGeometry(.015, .015, .8, 4), std('rope', { color: '#7a6040' }), x, 2.45, -.05));
-  else g.add(M(new THREE.PlaneGeometry(w - 1.2, .75), nm, 0, 2.47, .03));
+  else g.add(M(new THREE.PlaneGeometry(w - 1.2, .75, 14, 3), cloth(nm, 'top'), 0, 2.47, .03));
   // 招牌
   const KB = { soba: 0, chaya: 4, gofuku: 6, sushi: 1, ukiyoe: 10, unagi: 3, izakaya: 1, dango: 5, tempura: 8, kamiyui: 9, wagashi: 2, komamono: 0, ekisha: 6, yuya: 5 };
   const kt = TX.kanban(def.name, KB[def.id] ?? 0);
@@ -294,7 +287,7 @@ function shopHouse(def, rand) {
   g.add(M(boxG(.75, .1, .4), wd, w / 2 - .45, .05, 1.15));
   // 長幟（のぼり）
   if (def.nobori) { const [nc, nt] = def.nobori, nx = -w / 2 + .45; g.add(M(new THREE.CylinderGeometry(.035, .035, 3.6, 6), C.woodL(), nx, 1.8, 1.5)); g.add(M(new THREE.CylinderGeometry(.025, .025, .7, 5), C.woodL(), nx + .3, 3.45, 1.5, 0, 0, PI / 2));
-    g.add(M(new THREE.PlaneGeometry(.6, 2.3), std('nobori' + def.id, { map: TX.text(nt, { w: 120, h: 460, bg: nc, fg: '#fdf8ec', border: '#fdf8ec' }), side: THREE.DoubleSide, roughness: 1 }), nx + .32, 2.25, 1.52)); }
+    g.add(M(new THREE.PlaneGeometry(.6, 2.3, 4, 8), cloth(std('nobori' + def.id, { map: TX.text(nt, { w: 120, h: 460, bg: nc, fg: '#fdf8ec', border: '#fdf8ec' }), side: THREE.DoubleSide, roughness: 1 }), 'pole'), nx + .32, 2.25, 1.52)); }
   // 金魚池
   if (def.play === 'kingyo') { g.add(M(new THREE.CylinderGeometry(1.15, 1.05, .42, 24), std('tubW', { color: '#8aa0b0', roughness: .4 }), 0, .21, 1.9)); g.add(M(new THREE.CylinderGeometry(1.08, 1.08, .02, 24), std('tubWater', { color: '#4f9ac0', roughness: .1, metalness: .2, transparent: true, opacity: .85 }), 0, .4, 1.9));
     for (let i = 0; i < 12; i++) { const a = i * 2.4, r = .3 + (i % 4) * .18; const f = M(new THREE.SphereGeometry(.06, 8, 6), std(i % 3 ? 'kgy' : 'kgr', { color: i % 3 ? '#f05a28' : '#e02a3a', emissive: '#401000', emissiveIntensity: .2 }), Math.cos(a) * r, .41, 1.9 + Math.sin(a) * r, 0, -a, 0); f.scale.set(1.6, .5, .8); g.add(f); }
@@ -403,7 +396,7 @@ const waterMat = new THREE.ShaderMaterial({
     vec3 v=normalize(cameraPosition-vW); float fr=pow(1.-max(dot(n,v),0.),4.);
     vec3 col=mix(uDeep,uSky,.18+.75*fr);
     vec3 rf=reflect(-v,n); col+=uSunCol*pow(max(dot(rf,uSunDir),0.),180.)*2.5*smoothstep(-.1,.1,uSunDir.y);
-    float st=sin(vW.z*.35+H(p)*3.)*.5+.5; col+=vec3(1.,.6,.25)*uGlow*.12*pow(st,6.)*fr;
+    float st=sin(vW.z*.35+H(p)*3.)*.5+.5; col+=vec3(1.,.6,.25)*uGlow*(.12*pow(st,6.)*fr+.2*pow(st,14.)*smoothstep(.1,.7,H(p*1.7)+.35)); /* 夜裡燈籠倒影碎在水面 */
     float dist=length(cameraPosition-vW); float f=1.-exp(-uFogD*uFogD*dist*dist);
     col=mix(col,uFog,f);
     gl_FragColor=vec4(col,.92);
@@ -502,11 +495,12 @@ export function buildWorld(scene) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky); W.sky = sky;
   // 地面
   const gmat = std('grass', { map: TX.ground('g2'), color: '#a8a383' }); gmat.map = TX.ground('g2').clone(); gmat.map.repeat.set(160, 300); gmat.map.needsUpdate = true;
+  gmat.userData.edoPool = 1;
   const gW = new THREE.Mesh(new THREE.PlaneGeometry(912, 1600), gmat); gW.rotation.x = -PI / 2; gW.position.set(-344, 0, 0); gW.receiveShadow = true; scene.add(gW);
   const gE = new THREE.Mesh(new THREE.PlaneGeometry(662, 1600), gmat); gE.rotation.x = -PI / 2; gE.position.set(469, 0, 0); gE.receiveShadow = true; scene.add(gE);
-  const dmat = std('dirt', { map: TX.ground('dirt').clone() }); dmat.map.repeat.set(TX.IMG.dirt ? 60 : 26, TX.IMG.dirt ? 5 : 3); dmat.map.needsUpdate = true;
+  const dmat = std('dirt', { map: TX.ground('dirt').clone() }); dmat.map.repeat.set(TX.IMG.dirt ? 60 : 26, TX.IMG.dirt ? 5 : 3); dmat.map.needsUpdate = true; dmat.userData.edoPool = 1;
   const street = new THREE.Mesh(new THREE.PlaneGeometry(212, 18), dmat); street.rotation.x = -PI / 2; street.position.set(3, .015, 0); street.receiveShadow = true; scene.add(street);
-  for (const [x, w] of [[106, 12], [160, 44]]) { const emat = new THREE.MeshStandardMaterial({ roughness: .88, map: TX.ground('dirt').clone() }); emat.map.repeat.set(w / 8, 10); emat.map.needsUpdate = true; const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 80), emat); p.rotation.x = -PI / 2; p.position.set(x, .012, 0); p.receiveShadow = true; scene.add(p); }
+  for (const [x, w] of [[106, 12], [160, 44]]) { const emat = new THREE.MeshStandardMaterial({ roughness: .88, map: TX.ground('dirt').clone() }); emat.map.repeat.set(w / 8, 10); emat.map.needsUpdate = true; emat.userData.edoPool = 1; const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 80), emat); p.rotation.x = -PI / 2; p.position.set(x, .012, 0); p.receiveShadow = true; scene.add(p); }
   const gv = std('gravel', { map: TX.gravel().clone() }); gv.map.repeat.set(14, 14); gv.map.needsUpdate = true;
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(54, 52), gv); plaza.rotation.x = -PI / 2; plaza.position.set(-125, .02, 0); plaza.receiveShadow = true; scene.add(plaza);
   const sp = std('spath', { map: TX.stone().clone() }); sp.map.repeat.set(16, 1.5); sp.map.needsUpdate = true;
@@ -755,7 +749,7 @@ export function buildWorld(scene) {
   scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#d8e4ff', '#9a7c54', 1.05); scene.add(hemi);
   scene.fog = new THREE.FogExp2('#c0d0dc', .006);
-  const pool = []; for (let i = 0; i < 8; i++) { const l = new THREE.PointLight('#ffb070', 0, 13, 1.7); scene.add(l); pool.push(l); }
+  const pool = []; const POOL = navigator.maxTouchPoints > 1 ? 10 : 28; for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight('#ffb070', 0, 13, 1.7); scene.add(l); pool.push(l); }
   const petals = new Petals(scene), ff = new Fireflies(scene), puffs = new Puffs(scene);
   for (const s of W.shops) { if (s.steam) puffs.emitter(s.steam, s.def.smoke ? 3 : 1.4, s.def.smoke ? 1.4 : .9, s.def.smoke ? '#9a9088' : '#ffffff'); if (s.chimney) puffs.emitter(s.chimney, 1, 2.6, '#a8a098', 1.2); }
   puffs.emitter(W.bathSteam, 5, 3, '#ffffff', .5);
@@ -794,7 +788,7 @@ export function buildWorld(scene) {
     W.night = D.lan; W.D = D;
     // 燈籠點光源：每 0.4 秒挑最近的
     lt -= dt; if (lt < 0) { lt = .4; const near = W.lanterns.map(p => [p, p.distanceToSquared(focus)]).sort((a, b) => a[1] - b[1]).slice(0, pool.length); pool.forEach((l, i) => { if (near[i]) l.position.copy(near[i][0]).add(new THREE.Vector3(0, -.2, 0)); }); }
-    pool.forEach((l, i) => l.intensity = D.lan * (quality > 0 ? 28 : 0) * (1 + Math.sin(time * 9 + i * 3) * .04));
+    pool.forEach((l, i) => l.intensity = D.lan * (quality > 1 ? 28 : quality > 0 && i < 14 ? 28 : 0) * (1 + Math.sin(time * 9 + i * 3) * .04));
     petals.update(dt, time, focus); ff.update(time, D.lan); puffs.update(dt, camPos);
     // 寺院：搖鈴繩、撞木擺動
     if (W.temple) {

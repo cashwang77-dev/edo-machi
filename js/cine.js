@@ -161,12 +161,7 @@ function portrait(id) { // 用立繪直接拍一張半身像
   ch.blob && (ch.blob.visible = false); sc.add(ch.root); cm.position.set(.55, 1.12, 3.1); cm.lookAt(0, .95, 0); cm.updateMatrixWorld();
   const oi = ch.mesh && ch.mesh.scale.x > 1.1; if (oi) { cm.position.set(.8, 1.65, 4.4); cm.lookAt(0, 1.4, 0); cm.updateMatrixWorld(); }
   const light = A.SPR_LIGHT.value.clone(); A.SPR_LIGHT.value.setRGB(1.04, 1, .95); A.setSprCam(cm); ch.update(.01, 0);
-  const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), R = A.renderer, old = R.getRenderTarget(), cc = R.getClearColor(new THREE.Color()).clone(), ca = R.getClearAlpha(), sh = R.shadowMap.autoUpdate;
-  R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(sc, cm); const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(rt, 0, 0, W, H, px);
-  R.setRenderTarget(old); R.setClearColor(cc, ca); R.shadowMap.autoUpdate = sh; A.setSprCam(A.camera); A.SPR_LIGHT.value.copy(light); rt.dispose();
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = ((H - 1 - y) * W + x) * 4, d = (y * W + x) * 4; for (let k = 0; k < 3; k++) im.data[d + k] = Math.pow(px[s + k] / 255, 1 / 2.2) * 255; im.data[d + 3] = px[s + 3]; }
-  g.putImageData(im, 0, 0); PORS.set(key, cv); return cv;
+  const cv = A.renderer.renderToCanvas(sc, cm, W, H); A.setSprCam(A.camera); A.SPR_LIGHT.value.copy(light); PORS.set(key, cv); return cv;
 }
 export async function say(who, text, o = {}) {
   const A = C.A, w = who === 'me' ? { n: A.G.name, f: 330 } : who ? WHO[who] : { n: '', f: 262 }, box = $('.box'), pc = $('.por');

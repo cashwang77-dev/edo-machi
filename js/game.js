@@ -1,10 +1,7 @@
 // 江戶町 主程式
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three';
+import { Renderer, FX } from './engine.js?v=202612222051';
 import { buildWorld, walkable, heightAt } from './world.js?v=202612222051';
 import { RIDE_Y } from './chara.js?v=202612222051';
 import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612222051';
@@ -40,17 +37,10 @@ const PI = Math.PI;
 // ---------- 渲染器 ----------
 let quality = store.get('q', isTouch ? 1 : 2);
 const AQ = { f: 0, t: 0, warm: 0 };
-const renderer = new THREE.WebGLRenderer({ antialias: quality > 0, powerPreference: 'high-performance' });
-renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06;
-renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const renderer = new Renderer({ antialias: quality < 2 && quality > 0, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = quality > 0;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 4000);
-let composer, bloom;
-function setupPost() {
-  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-  bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .4, .55, .92); composer.addPass(bloom); composer.addPass(new OutputPass());
-}
 // 動態解析度：FPS 不夠時先慢慢降渲染解析度（0.6～1 倍），真的不行才降畫質等級
 const DRS = { s: 1, acc: 0, n: 0 };
 function drs(raw) {
@@ -61,7 +51,7 @@ function drs(raw) {
 }
 function applyQuality() {
   const pr = Math.min(devicePixelRatio, quality === 2 ? 2 : quality === 1 ? 1.5 : 1) * (quality === 0 && AQ.soft ? .7 : 1) * DRS.s;
-  renderer.setPixelRatio(pr); if (composer) composer.setPixelRatio(pr); setPx(pr); renderer.shadowMap.enabled = quality > 0;
+  renderer.setPixelRatio(pr); renderer.setQuality(quality); setPx(pr); renderer.shadowMap.enabled = quality > 0;
   if (W && W.sunLight) W.sunLight.shadow.mapSize.set(quality === 2 ? 2048 : 1024, quality === 2 ? 2048 : 1024);
   resize();
 }
@@ -73,7 +63,7 @@ function autoQuality(dt) {
   AQ.warm += dt; if (AQ.warm < 6) return; AQ.f++; AQ.t += dt;
   if (AQ.t >= 4) { const fps = AQ.f / AQ.t; AQ.f = 0; AQ.t = 0; if (fps < 24 && DRS.s <= .61) { quality--; DRS.s = 1; store.set('q', quality); applyQuality(); AQ.warm = 0; toast(`畫面有點卡，已自動調低畫質（可在 ⚙ 設定改回）`, 3500); } }
 }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) composer.setSize(w, h); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
 // ---------- 狀態 ----------
@@ -1002,7 +992,7 @@ function spawnFlora() {
   const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, .5, 0); const cross = mergeGeometries([geo, geo.clone().rotateY(PI / 2)]);
   const lowQ = quality === 0, make = (kind, n, sz, cols) => {
-    const m = new THREE.MeshLambertMaterial({ map: floraTex(kind), alphaTest: .5, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(cross, m, n);
+    const m = new THREE.MeshLambertMaterial({ map: floraTex(kind), alphaTest: .5, side: THREE.DoubleSide, userData: { edoWind: 1 } }), im = new THREE.InstancedMesh(cross, m, n);
     const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color(); let c = 0;
     for (let t = 0; t < n * 4 && c < n; t++) { const [x, z, d] = edges[Math.floor(rnd() * edges.length)]; const px = x + d[0] * .35 + (rnd() - .5) * .5, pz = z + d[1] * .35 + (rnd() - .5) * .5; const s = sz * (.7 + rnd() * .6);
       e.set(0, rnd() * PI, 0); q.setFromEuler(e); M4.compose(new THREE.Vector3(px, 0, pz), q, new THREE.Vector3(s, s * (.8 + rnd() * .4), s)); im.setMatrixAt(c, M4); im.setColorAt(c, col.set(cols[Math.floor(rnd() * cols.length)])); c++; }
@@ -1337,9 +1327,9 @@ function ukiyoe(kind, s) {
     const v = views[Math.floor(Math.random() * views.length)]; camera.position.set(...v[0]); camera.lookAt(...v[1]);
   }
   const oldAsp = camera.aspect; camera.aspect = 3 / 4; camera.updateProjectionMatrix();
-  const oldSize = new THREE.Vector2(); renderer.getSize(oldSize); renderer.setSize(600, 800, false); composer && composer.setSize(600, 800);
+  const oldSize = new THREE.Vector2(); renderer.getSize(oldSize); renderer.setSize(600, 800, false);
   render(); const url = renderer.domElement.toDataURL('image/jpeg', .92);
-  renderer.setSize(oldSize.x, oldSize.y, true); composer && composer.setSize(oldSize.x, oldSize.y); camera.aspect = oldAsp; camera.updateProjectionMatrix();
+  renderer.setSize(oldSize.x, oldSize.y, true); camera.aspect = oldAsp; camera.updateProjectionMatrix();
   camera.position.copy(save.p); camera.quaternion.copy(save.q); hud.style.visibility = '';
   const img = new Image(); img.onload = () => {
     const c = document.createElement('canvas'); c.width = 700; c.height = 960; const g = c.getContext('2d');
@@ -1656,7 +1646,8 @@ function update(dt) {
   }
   updBoats(W, dt); FM.farmUpdate(dt); ON.onsenUpdate(dt); if (G.mode !== 'title') JB.jobUpdate(dt); W.update(dt, time, tday(), G.me ? G.me.root.position : new THREE.Vector3(), camera.position, quality); updWeather(dt, time, W, scene, camera, AD.inCave()); updGuide(dt, time); AD.updAdv(dt, time, camera); updStory(dt, time);
   { const n = W.night || 0; SPR_LIGHT.value.setRGB(1.02 - .5 * n, 1 - .52 * n, .97 - .42 * n); } // 立繪亮度跟晝夜
-  if (bloom) bloom.strength = .18 + W.night * .55;
+  FX.bloom = .18 + W.night * .55; FX.wet = AD.inCave() ? 0 : WX.wet * .85; // 下雨地面濕亮
+  FX.bri = 1.04 + W.night * .3; FX.time = time % 3600; if (W.skyMat) { const a = W.skyMat.uniforms.uTop.value, b = W.skyMat.uniforms.uBot.value; FX.sky = [(a.r + b.r) / 2, (a.g + b.g) / 2, (a.b + b.b) / 2]; }
 }
 let viewOff = 0;
 let viewOffX = 0, voN = 0, voT = 0, voX = 0;
@@ -1683,7 +1674,7 @@ if (PERF) renderer.info.autoReset = false;
 function render() { if (PERF) { renderer.info.reset(); perfF++; const n = performance.now(); if (n - perfT > 2000) { const i = renderer.info; let meshes = 0, chars = 0; scene.traverseVisible(o => { if (o.isMesh) meshes++; }); document.title = 'PERF ' + JSON.stringify({ fps: +(perfF * 1000 / (n - perfT)).toFixed(1), calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, meshes, npcs: NPCS.length, q: quality, drs: DRS.s, wx: WX.name }); perfF = 0; perfT = n; } }
   renderer.shadowMap.autoUpdate = quality !== 1; if (quality === 1) renderer.shadowMap.needsUpdate = (shadowF = (shadowF + 1) % 2) === 0 || G.mode === 'title'; // 中畫質：陰影隔格更新
   if (!warmed) { warmed = true; renderer.compile(scene, camera); } /* 先把全部著色器一次送去編譯 */
-  updViewOffset(); if (G.shot) { const v = G.shot; camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); } if (quality === 2 && composer) composer.render(); else renderer.render(scene, camera); }
+  updViewOffset(); if (G.shot) { const v = G.shot; camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); } renderer.render(scene, camera); }
 let miniT = 0, lodT = 0;
 let frameN = 0;
 function loop() {
@@ -1831,7 +1822,7 @@ if (isTouch) document.body.classList.add('touch');
   W = buildWorld(scene);
   W.sunLight = scene.children.find(o => o.isDirectionalLight);
   initWeather(scene, quality, { SND, G, P, toast });
-  setupPost(); applyQuality();
+ applyQuality();
   await preloadSprites(); setSprCam(camera); NPCChara = spritesReady() && !QS.has('npc3d') ? SChara : Chara; // 2D 立繪（?npc3d 可切回 3D）
   addMe(); spawnNPCs(); spawnCabs(); spawnDeer(); buildTitle(); spawnFlora();
   initMatsuri({ scene, Chara: NPCChara, SND, announce, toast, pos: () => G.pos, night: () => W.night || 0, gift: v => addMoney(v, '福餅') });
@@ -1946,7 +1937,7 @@ async function runTest() {
   };
   const storyTest = async () => { // 捕物帳：六章自動跑完＋番屋小案
     ST.set(0); for (let i = 0; i < ST.STEPS.length; i++) { ok(ST.S.step === i, '捕物帳第 ' + (i + 1) + ' 步'); let g = 0; while (ST.S.step === i && g++ < 8) { const p = ST.pts[0]; G.pos.set(p.x, 0, p.z); ok(await until(() => near && near.type === 'story' && near.spot.p === p.p, 4000), '　互動點 ' + p.p.id); act(); await until(() => !ST.C.on, 120000); } }
-    ok(ST.S.done === 1 && G.mode === 'walk' && !G.shot && G.storyT == null, '捕物帳通關並回到一般模式'); ok(ST.S.clues.length === 9, '九條線索 ' + ST.S.clues.length); await sleep(300);
+    ok(ST.S.done === 1 && G.mode === 'walk' && !G.shot && G.storyT == null, '捕物帳通關並回到一般模式'); ok(ST.S.clues.length === 9, '九條線索 ' + ST.S.clues.length); { const cv = $('.por'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; ok(n > 15000, '對話立繪有畫出來 ' + n); } await sleep(300);
     ST.C.on = false; await ST.startCase(); ok(ST.hunt && ST.hunt.ids.filter(i => ST.C.cast[i].guilty).length === 1, '番屋小案'); const c = ST.C.cast[ST.hunt.ids.find(i => ST.C.cast[i].guilty)].root.position; G.pos.set(c.x + .8, 0, c.z); ok(await until(() => near && near.spot && near.spot.sus, 4000), '嫌犯互動點'); act(); await until(() => !ST.C.on && !ST.hunt, 8000); ok(!ST.hunt && ST.S.solved >= 1, '抓到犯人');
   };
   try {
@@ -2038,4 +2029,4 @@ async function runTest() {
   const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:8px;top:50px;z-index:99;background:rgba(255,255,255,.92);font-size:15px;padding:8px;margin:0'; d.textContent = (fail ? 'FAIL\n' : 'PASS\n') + log.join('\n'); document.body.appendChild(d);
 }
 if (QS.get('test') === 'flow') { store.set('helped', true); const go = () => (W && G.me) ? setTimeout(runTest, 1500) : setTimeout(go, 300); setTimeout(go, 300); } // 等世界建好再測
-window.EDO = { ST, RIDE, flood, pathFrom, routeTo, lineOK, CABS, openRide, okAt, switchRoom, startRide, hailRide, gmRide, drawRide, G, walkable, upd: dt => update(dt), render, renderer, scene, NPCS, keepers, step: n => { for (let i = 0; i < n; i++) update(1 / 30); render(); }, SND, openCard, openGM, camera, setHeld, get W() { return W; }, openShop, sitAt, openMenu, order, startMG, claim, cam };
+window.EDO = { FX, ST, RIDE, flood, pathFrom, routeTo, lineOK, CABS, openRide, okAt, switchRoom, startRide, hailRide, gmRide, drawRide, G, walkable, upd: dt => update(dt), render, renderer, scene, NPCS, keepers, step: n => { for (let i = 0; i < n; i++) update(1 / 30); render(); }, SND, openCard, openGM, camera, setHeld, get W() { return W; }, openShop, sitAt, openMenu, order, startMG, claim, cam };

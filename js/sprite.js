@@ -71,6 +71,9 @@ export class SChara {
           if (uStep != 0.) { float sd = smoothstep(.44, .56, uv0.x); float lift = mix(max(uStep, 0.), max(-uStep, 0.), sd) * .085 * smoothstep(.3, .06, uv0.y); uv0.y -= lift; if (uv0.y < .005) discard; }
           vec2 a = uRect.xy + uv0 * uRect.zw;
           vec4 c = texture2D(map, a); vec3 mk = texture2D(uMask, a).rgb;
+          if (mk.r + mk.g + mk.b < .3) { /* 遮罩是硬邊，衣服邊緣漏掉的一圈會露出底圖白色 → 往外補 1.5 像素 */
+            vec2 px = 1.5 / vec2(textureSize(uMask, 0)); vec3 e = max(max(texture2D(uMask, a + vec2(px.x, 0.)).rgb, texture2D(uMask, a - vec2(px.x, 0.)).rgb), max(texture2D(uMask, a + vec2(0., px.y)).rgb, texture2D(uMask, a - vec2(0., px.y)).rgb));
+            mk.r = e.r; mk.g = e.g * (1. - e.r); }
           float l = dot(c.rgb, vec3(.299, .587, .114));
           vec3 kim = uPatOn > .5 ? texture2D(uPat, uv0 * uRect.zw * uPatS).rgb : uKim;
           c.rgb = mix(c.rgb, kim * clamp(l / .5, .2, 1.25), mk.r);

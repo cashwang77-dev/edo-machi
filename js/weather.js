@@ -103,6 +103,7 @@ export function updWeather(dt, time, W, scene, camera, inside) {
   if (scene.fog) { scene.fog.color.lerp(tc, .6 * c); scene.fog.density += .004 * r + .007 * s + .001 * c; }
   if (W.skyMat) { const u = W.skyMat.uniforms; u.uTop.value.lerp(tc, .75 * c); u.uBot.value.lerp(tc, .65 * c); u.uStars.value *= 1 - c; if (fl) { u.uTop.value.lerp(WHITE, fl * .35); u.uBot.value.lerp(WHITE, fl * .35); } }
   if (W.clouds) { W.clouds.material.color.multiplyScalar(1 - .45 * c); W.clouds.material.opacity = Math.min(1, W.clouds.material.opacity + .3 * c); }
+  for (const m of W.far || []) { m.emissive.copy(tc).multiplyScalar(.45 * c); } // 陰雨雪天遠山跟著霧白
   if (W.petals) W.petals.pts.visible = c < .5;
   WX.wet += ((r > .2 ? 1 : 0) - WX.wet) * Math.min(1, dt * .05);
   // 粒子
