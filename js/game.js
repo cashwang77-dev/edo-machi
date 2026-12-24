@@ -1,30 +1,30 @@
 // 江戶町 主程式
 import * as THREE from 'three';
 import { mergeGeometries } from 'three';
-import { Renderer, FX } from './engine.js?v=202612240224';
-import { buildWorld, walkable, heightAt } from './world.js?v=202612240224';
-import { RIDE_Y } from './chara.js?v=202612240224';
-import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612240224';
-import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612240224';
-import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612240224';
-import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612240224';
-import { Net } from './net.js?v=202612240224';
-import { cleanText } from './filter.js?v=202612240224';
-import { SND } from './audio.js?v=202612240224';
-import * as TX from './tex.js?v=202612240224';
-import * as P from './prog.js?v=202612240224';
-import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612240224';
-import * as AD from './adventure.js?v=202612240224';
-import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612240224';
-import * as F from './fishing.js?v=202612240224';
-import * as HM from './home.js?v=202612240224';
-import * as HN from './hanamachi.js?v=202612240224';
-import * as JB from './jobs.js?v=202612240224';
-import * as FM from './farm.js?v=202612240224';
-import * as ON from './onsen.js?v=202612240224';
-import * as SO from './social.js?v=202612240224';
-import { updBoats } from './kashi.js?v=202612240224';
-import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612240224';
+import { Renderer, FX } from './engine.js?v=202612241121';
+import { buildWorld, walkable, heightAt } from './world.js?v=202612241121';
+import { RIDE_Y } from './chara.js?v=202612241121';
+import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612241121';
+import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612241121';
+import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612241121';
+import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612241121';
+import { Net } from './net.js?v=202612241121';
+import { cleanText } from './filter.js?v=202612241121';
+import { SND } from './audio.js?v=202612241121';
+import * as TX from './tex.js?v=202612241121';
+import * as P from './prog.js?v=202612241121';
+import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612241121';
+import * as AD from './adventure.js?v=202612241121';
+import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612241121';
+import * as F from './fishing.js?v=202612241121';
+import * as HM from './home.js?v=202612241121';
+import * as HN from './hanamachi.js?v=202612241121';
+import * as JB from './jobs.js?v=202612241121';
+import * as FM from './farm.js?v=202612241121';
+import * as ON from './onsen.js?v=202612241121';
+import * as SO from './social.js?v=202612241121';
+import { updBoats } from './kashi.js?v=202612241121';
+import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612241121';
 
 const SERVER = new URLSearchParams(location.search).has('test') ? '' : (new URLSearchParams(location.search).get('server') || window.EDO_SERVER || '');
 const QS = new URLSearchParams(location.search);
@@ -1417,8 +1417,10 @@ function toggleView() {
 }
 
 // ---------- 標題畫面（換裝） ----------
+/* 新玩家預填暱稱，不必先想名字就能入町 */
+function randName() { const r = a => a[Math.random() * a.length | 0]; return r(['春', '夏', '秋', '冬', '朝', '夕', '月', '雪', '花', '風']) + r(['助', '吉', '丸', '乃', '松', '之介']) + (10 + Math.random() * 90 | 0); }
 function buildTitle() {
-  $('#nameIn').value = G.name; $('#gmIn').value = store.get('gmk', ''); if (store.get('gmk', '')) { show('#gmModeRow'); $('#gmMode').checked = store.get('gmMode', true); document.body.classList.add('hasgm'); }
+  $('#nameIn').value = G.name || randName(); $('#nameIn').addEventListener('focus', () => { if (!G.name) $('#nameIn').select(); }); $('#gmIn').value = store.get('gmk', ''); if (store.get('gmk', '')) { show('#gmModeRow'); $('#gmMode').checked = store.get('gmMode', true); document.body.classList.add('hasgm'); }
   $('#gmIn').addEventListener('input', () => { if ($('#gmIn').value.trim()) { show('#gmModeRow'); $('#gmMode').checked = true; } }); { let taps = [], lg = document.querySelector('#title .logo h1'); lg.style.pointerEvents = 'auto'; lg.addEventListener('pointerdown', () => { const t = performance.now(); taps = taps.filter(x => t - x < 2500); taps.push(t); if (taps.length >= 5) { taps = []; $('#gmRow').classList.toggle('hide'); } }); }
   const rows = [['k', '和服', KIMONO.map(k => k[1]), KIMONO.map(k => k[0])], ['p', '花紋', null, PATTERNS], ['o', '腰帶', OBI, null], ['h', '髮型', null, HAIRS], ['s', '膚色', SKINS, null], ['y', '衣裝', null, OUTFITS], ['yc', '外衣色', OUTER, null], ['ey', '眼睛', null, EYES], ['br', '眉毛', null, BROWS], ['mo', '嘴巴', null, MOUTHS], ['ck', '腮紅', null, CHEEKS], ['mk', '痣', null, MOLES], ['ft', '特徵', null, FEATS]];
   if (NPCChara === SChara) { rows.splice(0, rows.length, rows[0], rows[1], rows[2], ['ai', '髮型', null, ARCH_LIST.map(n => ARCH_NAME[n])], rows[4], rows[5], rows[6], rows[11], rows[12]); if (G.look.ai == null || G.look.aiH !== G.look.h) { G.look.ai = ARCH_LIST.indexOf(archOf(G.look)); G.look.aiH = G.look.h; } }
@@ -1428,6 +1430,7 @@ function buildTitle() {
   document.querySelectorAll('#looks [data-k]').forEach(b => b.onclick = () => { G.look[b.dataset.k] = +b.dataset.v; if (b.dataset.k === 'ai') { G.look.h = G.look.aiH = AR2H[+b.dataset.v]; } G.me.setLook(G.look); sync(); G.faceZoom = ['ey', 'br', 'mo', 'ck', 'mk', 'h', 's', 'ft'].includes(b.dataset.k) ? 3.5 : 0; });
   sync();
   $('#rnd').onclick = () => { G.look = randomLook(); G.look.hat = 0; G.look.c = 0; G.me.setLook(G.look); sync(); };
+  $('#lookTg').onclick = () => { const h = $('#looks').classList.toggle('hide'); $('#lookTg').setAttribute('aria-expanded', !h); $('#lookTg').textContent = h ? '👘 自己打扮（髮型・和服・五官）▾' : '👘 收起打扮 ▴'; if (h) G.faceZoom = 0; };
   $('#go').onclick = start;
   if (QS.has('embed')) { const a = document.createElement('a'); a.className = 'big'; a.target = '_blank'; a.rel = 'noopener'; a.href = location.origin + location.pathname; a.textContent = '↗ 開新分頁全螢幕玩'; a.style.cssText = 'display:block;text-align:center;margin-top:8px'; $('#go').parentElement.after(a); }
   $('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });

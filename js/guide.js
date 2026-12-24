@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const STEPS = [
-  { ev: 'move', t: '先在街上走走看', h: '電腦：WASD／方向鍵（Shift 跑步）；手機：左下搖桿' },
+  { ev: 'move', t: '先在街上走走看', h: matchMedia('(pointer: coarse)').matches ? '推左下角的搖桿走路，推到底會跑；拖曳畫面轉視角' : 'WASD／方向鍵走路，Shift 跑步；拖曳滑鼠轉視角' },
   { ev: 'talk', t: '跟路上的町人聊聊天', h: '走近 NPC，按 E 或點畫面下方的按鈕' },
   { ev: 'get', t: '到「花見茶屋」坐下點一份茶點', h: '坐到長椅上 → 看菜單點餐 → 等老闆做好', go: 'chaya' },
   { ev: 'eat', t: '把點到的東西吃掉', h: '按畫面上的 🍡 就會吃掉，也可以帶著走或送人' },
