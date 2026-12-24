@@ -56,8 +56,8 @@ function onEv(type) {
 }
 function advance() {
   const r = REW[step]; A.addMoney(r, '新手之路'); A.P.addXp(10, '新手之路'); A.sfx(880, .15); setTimeout(() => A.sfx(1320, .2), 120);
-  step++; A.store.set('guide', step);
-  if (step >= STEPS.length) { step = 99; A.store.set('guide', 99); A.addMoney(150, '新手之路完成'); A.toast('🎉 新手之路完成！多拿 150 文。接下來看看「📜 町人帳」的每日委託吧', 6000); if (A.G.me) A.G.me.emoji('🎉'); }
+  step++; A.store.set('guide', step); window.GSTAT&&GSTAT('first');
+  if (step >= STEPS.length) { window.GSTAT&&GSTAT('clear'); step = 99; A.store.set('guide', 99); A.addMoney(150, '新手之路完成'); A.toast('🎉 新手之路完成！多拿 150 文。接下來看看「📜 町人帳」的每日委託吧', 6000); if (A.G.me) A.G.me.emoji('🎉'); }
   else A.toast(`✔ 完成！下一步：${STEPS[step].t}`, 3500);
   render();
 }
