@@ -1,7 +1,7 @@
 // 町火消し：全町一起救火。舀水（天水桶）→ 跑過大街 → 潑水；揮「纏」可以替全街的人打氣。
 // 進度由伺服器累計（js/fire.js 兩邊共用）；單人模式或舊伺服器時在本機用同一套計算。
 import * as THREE from 'three';
-import { phase, FireRun, needOf, SITES, WARN, LEN, AFTER } from './fire.js?v=202612252202';
+import { phase, FireRun, needOf, SITES, WARN, LEN, AFTER } from './fire.js?v=202612260116';
 
 export const FIRE = { on: 0, site: null };
 export const RANKS = [[0, '見習い'], [3, '平人'], [8, '纏持ち'], [20, '組頭'], [50, '頭取']];

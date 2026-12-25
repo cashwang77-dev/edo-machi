@@ -1,31 +1,31 @@
 // 江戶町 主程式
 import * as THREE from 'three';
 import { mergeGeometries } from 'three';
-import { Renderer, FX } from './engine.js?v=202612252202';
-import { buildWorld, walkable, heightAt } from './world.js?v=202612252202';
-import { RIDE_Y } from './chara.js?v=202612252202';
-import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612252202';
-import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612252202';
-import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612252202';
-import { initMatsuri, updMatsuri, fireworks, FEST, nextFestIn } from './matsuri.js?v=202612252202';
-import * as HK from './hikeshi.js?v=202612252202';
-import { Net } from './net.js?v=202612252202';
-import { cleanText } from './filter.js?v=202612252202';
-import { SND } from './audio.js?v=202612252202';
-import * as TX from './tex.js?v=202612252202';
-import * as P from './prog.js?v=202612252202';
-import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612252202';
-import * as AD from './adventure.js?v=202612252202';
-import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612252202';
-import * as F from './fishing.js?v=202612252202';
-import * as HM from './home.js?v=202612252202';
-import * as HN from './hanamachi.js?v=202612252202';
-import * as JB from './jobs.js?v=202612252202';
-import * as FM from './farm.js?v=202612252202';
-import * as ON from './onsen.js?v=202612252202';
-import * as SO from './social.js?v=202612252202';
-import { updBoats } from './kashi.js?v=202612252202';
-import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612252202';
+import { Renderer, FX } from './engine.js?v=202612260116';
+import { buildWorld, walkable, heightAt } from './world.js?v=202612260116';
+import { RIDE_Y } from './chara.js?v=202612260116';
+import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612260116';
+import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612260116';
+import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612260116';
+import { initMatsuri, updMatsuri, fireworks, FEST, nextFestIn } from './matsuri.js?v=202612260116';
+import * as HK from './hikeshi.js?v=202612260116';
+import { Net } from './net.js?v=202612260116';
+import { cleanText } from './filter.js?v=202612260116';
+import { SND } from './audio.js?v=202612260116';
+import * as TX from './tex.js?v=202612260116';
+import * as P from './prog.js?v=202612260116';
+import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612260116';
+import * as AD from './adventure.js?v=202612260116';
+import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612260116';
+import * as F from './fishing.js?v=202612260116';
+import * as HM from './home.js?v=202612260116';
+import * as HN from './hanamachi.js?v=202612260116';
+import * as JB from './jobs.js?v=202612260116';
+import * as FM from './farm.js?v=202612260116';
+import * as ON from './onsen.js?v=202612260116';
+import * as SO from './social.js?v=202612260116';
+import { updBoats } from './kashi.js?v=202612260116';
+import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612260116';
 
 const SERVER = new URLSearchParams(location.search).has('test') ? '' : (new URLSearchParams(location.search).get('server') || window.EDO_SERVER || '');
 const QS = new URLSearchParams(location.search);
@@ -335,11 +335,12 @@ function findNear() {
   const night = isNight(); for (const s of W.spots) { if (s.night && !night) continue; const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < 2.6 && d < best) { best = d; near = { type: s.type, spot: s }; } }
   for (const n of NPCS) { const q = n.ch.root.position; const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < 2.0 && d < best) { best = d; near = { type: 'npc', npc: n }; } }
   for (const dr of DEER) { const q = dr.g.position; const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < 2.2 && d < best) { best = d; near = { type: 'deer', deer: dr }; } }
+  if (!near && !(G.emoteT > 0)) for (const [, R] of G.remotes) if (R.a === 10 || R.a === 12) { const q = R.ch.root.position, d = Math.hypot(p.x - q.x, p.z - q.z); if (d < 3.5 && d < best) { best = d; near = { type: 'join', R }; } } // 別的玩家在跳舞／坐著：可以加入
   updPrompt();
 }
 function updPrompt() {
   const b = $('#act'); let label = '';
-  if (G.mode === 'walk' && near) label = near.type === 'shop' ? `🏮 ${near.shop.def.name}（${near.shop.def.kind}）` : near.type === 'view' ? '🪑 坐下來看風景' : near.type === 'npc' ? `💬 跟「${near.npc.nm}」聊天` : near.type === 'deer' ? '🦌 摸摸小鹿' : near.spot.label;
+  if (G.mode === 'walk' && near) label = near.type === 'shop' ? `🏮 ${near.shop.def.name}（${near.shop.def.kind}）` : near.type === 'view' ? '🪑 坐下來看風景' : near.type === 'npc' ? `💬 跟「${near.npc.nm}」聊天` : near.type === 'deer' ? '🦌 摸摸小鹿' : near.type === 'join' ? (near.R.a === 10 ? `💃 和「${near.R.n}」一起跳舞` : `🧘 坐到「${near.R.n}」旁邊`) : near.spot.label;
   else if (G.mode === 'seat' || G.mode === 'bath') label = '🚶 起身離開';
   b.textContent = label ? (isTouch ? label : `[E] ${label}`) : ''; b.classList.toggle('hide', !label || G.busy || !$('#panel').classList.contains('hide'));
 }
@@ -375,6 +376,8 @@ function act() {
   else if (near.type === 'maiko') HN.playMaiko();
   else if (near.type === 'mat') HM.openStore(near.spot.k);
   else if (near.type === 'well') { G.me.say('井水好冰涼～'); emote(6); sfx(300, .3, 'sine', .05); }
+  else if (near.type === 'ema') { if (window.PLAZA && PLAZA.on) { G.busy = true; PZ_EMA().then(() => { G.busy = false; findNear(); }); } else toast('風吹過來，繪馬輕輕響著。'); }
+  else if (near.type === 'join') { const R = near.R, a = R.a; faceTo(R.ch.root.position); if (a === 10) G.ry = R.ch.root.rotation.y; emote(a, 1e9); toast(a === 10 ? `💃 和「${R.n}」一起跳舞` : `🧘 坐在「${R.n}」旁邊`); }
   else if (near.type === 'pray') {
     if (!afford(1)) return toast('身上沒有錢可以投香油錢……');
     addMoney(-1, '香油錢'); P.ev('pray'); sfx(880, .6, 'sine', .06); setTimeout(() => sfx(1320, .8, 'sine', .04), 200);
@@ -2011,7 +2014,8 @@ async function runTest() {
     G.me.bub = null; onChat(G.myId, '你好'); ok(!!G.me.bub, '聊天泡泡');
     { const kg = W.shops.find(s => s.def.id === 'kingyosukui'); openShop(kg); ok(!!$('#bPlay'), '金魚攤可以玩'); closePanels(); }
     if (QS.get('only') !== 'nokashi') await kashiTest(); /* flowtest.sh 把這段拆出去並行跑 */
-    G.pos.set(-128, 0, 0); ok(await until(() => near && near.type === 'pray'), '神社參拜點');
+    G.pos.set(-128, 0, 0); ok(await until(() => near && near.type === 'pray'), '神社參拜點'); G.pos.set(-125.6, 0, 5.4); ok(await until(() => near && near.type === 'ema') && okAt(-125.6, 5.4) && !okAt(-125.6, 6.6), '神社繪馬架');
+    { const R = { n: '測試', a: 10, ch: { root: { position: new THREE.Vector3(31, 0, 2), rotation: { y: 1 } } } }, z0 = G.emoteT; G.remotes.set('_t', R); G.pos.set(30, 0, 2); G.emoteT = 0; let j = null; for (const x of [30, 34, 38, 42, 46, 50]) { G.pos.set(x, 0, 0); R.ch.root.position.set(x + 1, 0, 0); findNear(); if (near && near.type === 'join') { j = near; break; } } if (j) act(); ok(j && G.emote === 10 && G.emoteT > 1e6, '跟著別的玩家跳舞'); G.emoteT = z0; G.remotes.delete('_t'); }
     G.pos.set(125, 0, 0); ok(okAt(125, 0) && !okAt(125, 5), '橋可走、河不可走');
     G.pos.set(178, 0, -40); ok(okAt(178, -40) && okAt(178, -47) && !okAt(171, -47) && okAt(178, -70), '寺院可從南大門走進去、兩側被擋');
     G.pos.set(178, 0, -72.3); ok(await until(() => near && near.type === 'temple'), '大佛殿參拜點');

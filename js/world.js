@@ -1,17 +1,17 @@
 // 江戶町 3D 世界
 import * as THREE from 'three';
 import { mergeGeometries } from 'three';
-import * as TX from './tex.js?v=202612252202';
-import { SHOPS, STREET } from './shops.js?v=202612252202';
-import { buildTemple } from './temple.js?v=202612252202';
-import { buildMeisho, KINKAKU_POND } from './meisho.js?v=202612252202';
-import { buildMeisho2, walkSouth } from './meisho2.js?v=202612252202';
-import { buildKashi, walkKashi } from './kashi.js?v=202612252202';
-import { buildHomeArea, walkHome } from './home.js?v=202612252202';
-import { buildHana, walkHana } from './hanamachi.js?v=202612252202';
-import { walkForest, walkCave } from './adventure.js?v=202612252202';
-import { buildFarm, walkFarm } from './farm.js?v=202612252202';
-import { buildOnsen, buildYoichi, walkOnsen } from './onsen.js?v=202612252202';
+import * as TX from './tex.js?v=202612260116';
+import { SHOPS, STREET } from './shops.js?v=202612260116';
+import { buildTemple } from './temple.js?v=202612260116';
+import { buildMeisho, KINKAKU_POND } from './meisho.js?v=202612260116';
+import { buildMeisho2, walkSouth } from './meisho2.js?v=202612260116';
+import { buildKashi, walkKashi } from './kashi.js?v=202612260116';
+import { buildHomeArea, walkHome } from './home.js?v=202612260116';
+import { buildHana, walkHana } from './hanamachi.js?v=202612260116';
+import { walkForest, walkCave } from './adventure.js?v=202612260116';
+import { buildFarm, walkFarm } from './farm.js?v=202612260116';
+import { buildOnsen, buildYoichi, walkOnsen } from './onsen.js?v=202612260116';
 
 const PI = Math.PI;
 export const ARCH = x => (x > 110 && x < 140) ? 1.7 * Math.sin(PI * (x - 110) / 30) : 0;
@@ -635,6 +635,14 @@ export function buildWorld(scene) {
     g.add(M(new THREE.SphereGeometry(.22, 12, 10), std('bronze', { color: '#c9a24a', metalness: .8, roughness: .3 }), 0, 2.7, .6));
     g.add(M(new THREE.CylinderGeometry(.04, .04, 1.6, 6), std('rope3', { color: '#c8392b' }), 0, 1.75, .6));
     B.bake(g); box(-142, -6.5, -129.8, 6.5); box(-142, -6.5, -129.8, 6.5);
+    { // 繪馬架：掛著所有玩家留下的願望（plaza-game.js）
+      const g = new THREE.Group(); g.position.set(-125.6, 0, 6.6); const wd = C.wood(), pl = std('ema', { color: '#e2c08a' });
+      for (const x of [-1.7, 1.7]) g.add(M(boxG(.16, 2.3, .16), wd, x, 1.15, 0));
+      for (const y of [.95, 1.45, 1.95]) g.add(M(boxG(3.4, .07, .07), wd, 0, y, 0));
+      for (const s of [-1, 1]) g.add(M(boxG(4.1, .08, .75), C.roof(), 0, 2.45, s * .3, s * .45, 0, 0));
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) if ((i * 5 + r * 3) % 7) g.add(M(boxG(.3, .22, .03), pl, -1.42 + i * .405, .82 + r * .5, -.07, 0, 0, ((i * 7 + r * 5) % 5 - 2) * .05));
+      B.bake(g); box(-127.5, 6.3, -123.7, 6.9); W.spots.push({ type: 'ema', x: -125.6, z: 5.4, label: '🎋 看繪馬・掛繪馬' });
+    }
     W.spots.push({ type: 'pray', x: -128.6, z: 0, label: '🙏 參拜（投香油錢）' });
     for (const [x, z] of [[-104, 8], [-104, -8], [-116, 9], [-116, -9], [-128, 11], [-128, -11], [-138, 12], [-138, -12], [-96, 12], [-95, -14]]) { sakura(B, x, z, 1 + rand() * .3, rand); col(x, z, .45); }
     pine(B, -142, 16, 1.4, rand); pine(B, -144, -17, 1.3, rand); pine(B, -120, 18, 1.2, rand); pine(B, -120, -18, 1.1, rand);
