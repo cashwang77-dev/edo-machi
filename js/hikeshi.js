@@ -1,7 +1,7 @@
 // 町火消し：全町一起救火。舀水（天水桶）→ 跑過大街 → 潑水；揮「纏」可以替全街的人打氣。
 // 進度由伺服器累計（js/fire.js 兩邊共用）；單人模式或舊伺服器時在本機用同一套計算。
 import * as THREE from 'three';
-import { phase, FireRun, needOf, SITES, WARN, LEN, AFTER } from './fire.js?v=202612251323';
+import { phase, FireRun, needOf, SITES, WARN, LEN, AFTER } from './fire.js?v=202612252202';
 
 export const FIRE = { on: 0, site: null };
 export const RANKS = [[0, '見習い'], [3, '平人'], [8, '纏持ち'], [20, '組頭'], [50, '頭取']];
@@ -70,7 +70,7 @@ function build() {
   const rain = new THREE.Mesh(new THREE.PlaneGeometry(26, 13), new THREE.MeshBasicMaterial({ map: rainTex(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); g.add(rain);
   V = { g, props, oke, matoi, mkMatoi, M, flames, smoke, steam, ember, eP, drops, dP, di: 0, si: 0, glow, rain, bk: new THREE.CylinderGeometry(.15, .12, .24, 12) };
   // 町火消し 6 人：4 人接力潑水、1 人揮纏、1 人指揮
-  crew = [0, 1, 2, 3, 4, 5].map(i => { const ch = A.makeNPC({ k: [9, 0, 9, 3, 9, 0][i], p: 0, o: 1, h: i % 3 === 2 ? 2 : 0, s: 1, hat: 3, y: 3, yc: i % 3, fc: 1 }); ch.root.visible = false; ch.setName(['い組の辰', 'ろ組の源', 'は組の吉', 'に組の松', '纏持ちの鉄', '頭の勘助'][i], true); return ch; });
+  crew = [0, 1, 2, 3, 4, 5].map(i => { const ch = A.makeNPC({ k: [9, 0, 9, 3, 9, 0][i], p: 0, o: 1, h: i % 3 === 2 ? 2 : 0, s: 1, hat: 3, y: 3, yc: i % 3, fc: 1 }); ch.root.visible = false; A.scene.add(ch.root); ch.setName(['い組の辰', 'ろ組の源', 'は組の吉', 'に組の松', '纏持ちの鉄', '頭の勘助'][i], true); return ch; });
   const m2 = mkMatoi(); crew[4].root.add(m2); m2.position.set(.35, .25, .1); crew[4].mt = m2; crew.slice(0, 4).forEach(c => bucket(c, true)); prevU = [0, 0, 0, 0];
 }
 function bucket(ch, on) { // 手上的水桶（掛在人物根節點，不影響手持食物）

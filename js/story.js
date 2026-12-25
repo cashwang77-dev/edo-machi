@@ -1,7 +1,7 @@
 // 江戶捕物帳「夜狐」：六章主線＋番屋（每日小案、重玩屋頂追逐與潛入、回顧章節）
 import * as THREE from 'three';
-import { C, initCine, updCine, open, close, say, choose, present, gotClue, chapter, credits, shot, face, two, fade, flash, wait, setMood, addActor, removeActor, walkTo, look, lookAt, playMode, WHO } from './cine.js?v=202612251323';
-import { foxRun, chase, sneak, duel } from './capers.js?v=202612251323';
+import { C, initCine, updCine, open, close, say, choose, present, gotClue, chapter, credits, shot, face, two, fade, flash, wait, setMood, addActor, removeActor, walkTo, look, lookAt, playMode, WHO } from './cine.js?v=202612252202';
+import { foxRun, chase, sneak, duel } from './capers.js?v=202612252202';
 
 let A = null, S, el, beam, pts = [], runId = 0, cardT = 0;
 const SVG = s => `<svg viewBox="0 0 60 60" fill="none" stroke="#2a1d12" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${s}</svg>`;
