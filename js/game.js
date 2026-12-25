@@ -1,30 +1,31 @@
 // 江戶町 主程式
 import * as THREE from 'three';
 import { mergeGeometries } from 'three';
-import { Renderer, FX } from './engine.js?v=202612241605';
-import { buildWorld, walkable, heightAt } from './world.js?v=202612241605';
-import { RIDE_Y } from './chara.js?v=202612241605';
-import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612241605';
-import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612241605';
-import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612241605';
-import { initMatsuri, updMatsuri, FEST, nextFestIn } from './matsuri.js?v=202612241605';
-import { Net } from './net.js?v=202612241605';
-import { cleanText } from './filter.js?v=202612241605';
-import { SND } from './audio.js?v=202612241605';
-import * as TX from './tex.js?v=202612241605';
-import * as P from './prog.js?v=202612241605';
-import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612241605';
-import * as AD from './adventure.js?v=202612241605';
-import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612241605';
-import * as F from './fishing.js?v=202612241605';
-import * as HM from './home.js?v=202612241605';
-import * as HN from './hanamachi.js?v=202612241605';
-import * as JB from './jobs.js?v=202612241605';
-import * as FM from './farm.js?v=202612241605';
-import * as ON from './onsen.js?v=202612241605';
-import * as SO from './social.js?v=202612241605';
-import { updBoats } from './kashi.js?v=202612241605';
-import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612241605';
+import { Renderer, FX } from './engine.js?v=202612251323';
+import { buildWorld, walkable, heightAt } from './world.js?v=202612251323';
+import { RIDE_Y } from './chara.js?v=202612251323';
+import { Chara, randomLook, KIMONO, OBI, PATTERNS, HAIRS, SKINS, EYES, BROWS, MOUTHS, CHEEKS, MOLES, FACES, OUTFITS, OUTER, FEATS } from './chara.js?v=202612251323';
+import { SChara, preloadSprites, spritesReady, setSprCam, SPR_LIGHT, ARCH_LIST, ARCH_NAME, AR2H, archOf } from './sprite.js?v=202612251323';
+import { SHOPS, FORTUNE, ACC, SLOT_NAME } from './shops.js?v=202612251323';
+import { initMatsuri, updMatsuri, fireworks, FEST, nextFestIn } from './matsuri.js?v=202612251323';
+import * as HK from './hikeshi.js?v=202612251323';
+import { Net } from './net.js?v=202612251323';
+import { cleanText } from './filter.js?v=202612251323';
+import { SND } from './audio.js?v=202612251323';
+import * as TX from './tex.js?v=202612251323';
+import * as P from './prog.js?v=202612251323';
+import { initGuide, updGuide, guiding, __guide as GD } from './guide.js?v=202612251323';
+import * as AD from './adventure.js?v=202612251323';
+import { initWeather, updWeather, setPx, WX, BONUS } from './weather.js?v=202612251323';
+import * as F from './fishing.js?v=202612251323';
+import * as HM from './home.js?v=202612251323';
+import * as HN from './hanamachi.js?v=202612251323';
+import * as JB from './jobs.js?v=202612251323';
+import * as FM from './farm.js?v=202612251323';
+import * as ON from './onsen.js?v=202612251323';
+import * as SO from './social.js?v=202612251323';
+import { updBoats } from './kashi.js?v=202612251323';
+import { initStory, updStory, storySpot, __story as ST } from './story.js?v=202612251323';
 
 const SERVER = new URLSearchParams(location.search).has('test') ? '' : (new URLSearchParams(location.search).get('server') || window.EDO_SERVER || '');
 const QS = new URLSearchParams(location.search);
@@ -299,7 +300,7 @@ function updNPCs(dt) {
     else { n.wait -= dt; if (n.wait <= 0) { npcPlan(n); n.t = 0; } if (!anim && n.idleA) { anim = n.idleA; } if (!anim && FEST.on && n.i % 3 !== 1) { anim = 10; n.wait = Math.max(n.wait, 3); } } // 祭典時跳盆踊
     n.ch.play(anim); n.ch.update(dt, sp);
   }
-  for (const ch of EXTRA) ch.update(dt, 0);
+  for (const ch of EXTRA) ch.update(dt, ch.fsp || 0);
   for (const id in keepers) {
     const k = keepers[id]; k.root.visible = !G.owners[id];
     if (k.root.visible) { k.play(k.cookT > 0 ? 4 : 0); if (k.cookT > 0) k.cookT -= dt; k.update(dt, 0); }
@@ -328,7 +329,7 @@ function placeDish(item, pos, ry, sec = 7) { const d = makeDish(item.dish); d.po
 let near = null;
 function findNear() {
   near = null; if (G.mode !== 'walk') return updPrompt();
-  const p = G.pos; let best = 1e9;
+  const p = G.pos; let best = 1e9; near = HK.fireNear(p); if (near) return updPrompt(); /* 救火中：火點與天水桶優先於店鋪 */
   for (const s of W.shops) { const d = Math.hypot(p.x - s.front.x, p.z - s.front.z); if (d < 3.4 && d < best) { best = d; near = { type: 'shop', shop: s }; } }
   for (const s of W.seats) if (s.kind === 'view') { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < 1.5 && d < best) { best = d; near = { type: 'view', seat: s }; } }
   const night = isNight(); for (const s of W.spots) { if (s.night && !night) continue; const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < 2.6 && d < best) { best = d; near = { type: s.type, spot: s }; } }
@@ -346,7 +347,8 @@ function act() {
   if (G.busy) return;
   if (G.mode === 'seat' || G.mode === 'bath') return standUp();
   if (G.mode !== 'walk' || !near) return;
-  if (near.type === 'shop') openShop(near.shop);
+  if (near.type === 'fire') HK.fireAct(near);
+  else if (near.type === 'shop') openShop(near.shop);
   else if (near.type === 'view') sitAt(near.seat);
   else if (near.type === 'npc') { npcTalk(near.npc); P.ev('talk'); G.ry = Math.atan2(near.npc.ch.root.position.x - G.pos.x, near.npc.ch.root.position.z - G.pos.z); }
   else if (near.type === 'board') show('#help');
@@ -1499,7 +1501,7 @@ async function start() {
 // ---------- 連線事件 ----------
 setInterval(() => { if (G.online) net.send({ t: 'ping' }); }, 15000);
 net.on('welcome', m => {
-  G.myId = m.id; G.timeOff = m.timeOff || 0; G.owners = m.shops || {};
+  G.myId = m.id; G.timeOff = m.timeOff || 0; G.owners = m.shops || {}; HK.onWelcome(m);
   if (m.gm) {
     G.gm = true; G.me.gm = true; G.me.setLook(G.look); G.me.setName('👑 ' + m.n); setMoney(G.money); show('#bGM');
     // 花魁道中：環繞特寫＋櫻花＋公告橫幅
@@ -1645,7 +1647,7 @@ function update(dt) {
   if (G.mode !== 'title' && W) {
     const near = [...G.remotes.values()].filter(r => r.ch.root.position.distanceTo(G.pos) < 15).length + NPCS.filter(n => n.ch.root.visible && n.ch.root.position.distanceTo(G.pos) < 15).length;
     SND.update(dt, tday(), W.night || 0, Math.max(0, Math.abs(G.pos.x - 125) - 13), near, Math.abs(G.pos.z) < 12 && G.pos.x > -100 && G.pos.x < 104);
-    callTick(dt); peddlerTick(dt); updMatsuri(dt); festNotice();
+    callTick(dt); peddlerTick(dt); updMatsuri(dt); festNotice(); HK.hikeshiUpdate(dt);
   }
   updBoats(W, dt); FM.farmUpdate(dt); ON.onsenUpdate(dt); if (G.mode !== 'title') JB.jobUpdate(dt); W.update(dt, time, tday(), G.me ? G.me.root.position : new THREE.Vector3(), camera.position, quality); updWeather(dt, time, W, scene, camera, AD.inCave()); updGuide(dt, time); AD.updAdv(dt, time, camera); updStory(dt, time);
   { const n = W.night || 0; SPR_LIGHT.value.setRGB(1.02 - .5 * n, 1 - .52 * n, .97 - .42 * n); } // 立繪亮度跟晝夜
@@ -1710,6 +1712,7 @@ function drawMini(cv) {
   mg.fillStyle = '#d9d2c2'; mg.fillRect(X(86), Z(-134), 25.6 * sx, 96 * sx); mg.fillStyle = '#8a6440'; for (const p of [-60, -82, -104, -124]) mg.fillRect(X(111.6), Z(p - 1.2), 6.6 * sx, 2.4 * sx);
   mg.fillStyle = '#2a4b7c'; for (const [, R] of G.remotes) { mg.beginPath(); mg.arc(X(R.tx), Z(R.tz), 2.2, 0, 7); mg.fill(); }
   { const jm = JB.jobMark(); if (jm) { mg.fillStyle = '#e8a020'; mg.font = '700 16px sans-serif'; mg.textAlign = 'center'; mg.fillText('★', X(jm.x), Z(jm.z) + 5); mg.textAlign = 'start'; } }
+  { const f = HK.fireMark(); if (f) { mg.font = '15px sans-serif'; mg.textAlign = 'center'; mg.fillText('🔥', X(f.x), Z(f.z) + 5); mg.textAlign = 'start'; } }
   mg.fillStyle = '#e8322a'; mg.beginPath(); mg.arc(X(G.pos.x), Z(G.pos.z), 3.4, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 1.5; mg.stroke();
   mg.font = '600 10px sans-serif'; mg.fillStyle = '#3a2a1a'; mg.fillText('神社', X(-140), Z(-17)); mg.fillText('江戶城', X(-268), Z(96)); mg.fillText('中村座', X(-200), Z(54)); mg.fillText('相撲', X(-182), Z(132)); mg.fillText('不忍池', X(-138), Z(84)); mg.fillText('金閣寺', X(165), Z(108)); mg.fillText('千本鳥居', X(-150), Z(-80)); mg.fillText('日本橋', X(110), Z(-6)); mg.fillText('湯', X(157), Z(6)); mg.fillStyle = '#f3ead6'; mg.fillText('東光寺', X(170), Z(-88)); mg.fillStyle = '#3a2a1a'; mg.fillText('御觸書', X(92), Z(-12));
 }
@@ -1829,6 +1832,7 @@ if (isTouch) document.body.classList.add('touch');
   await preloadSprites(); setSprCam(camera); NPCChara = spritesReady() && !QS.has('npc3d') ? SChara : Chara; // 2D 立繪（?npc3d 可切回 3D）
   addMe(); spawnNPCs(); spawnCabs(); spawnDeer(); buildTitle(); spawnFlora();
   initMatsuri({ scene, Chara: NPCChara, SND, announce, toast, pos: () => G.pos, night: () => W.night || 0, gift: v => addMoney(v, '福餅') });
+  HK.initHikeshi({ G, P, W, scene, net, toast, addMoney, announce, SND, makeNPC, emote, prizeAcc, fireworks, night: () => W.night || 0, goto: t => startGoto(t), refresh: () => findNear(), quiet: () => guiding() || G.mode === 'title' || AD.inCave() });
   spawnKids();
   $('#loading').classList.add('hide');
   if (QS.has('cam')) { G.shot = QS.get('cam').split(',').map(Number); show('#title', false); }
@@ -1882,7 +1886,7 @@ async function runTest() {
       while (!$('#pg').classList.contains('hide') && performance.now() - t0 < 60000) { const b = window.__build; if (!b || b.fin) { await sleep(30); continue; }
         if (b.kind === 'tap') { if (Math.abs(b.xNow() - b.zc) < b.zw / 2 - .01) { dn(); up(); await sleep(150); } else await sleep(5); }
         else if (b.kind === 'mash') { dn(); up(); await sleep(25); }
-        else { dn(); const i0 = b.i; while (b.fillNow() < b.zc && window.__build.i === i0) await sleep(5); up(); await sleep(200); } } };
+        else { dn(); const i0 = b.i; while (b.fillNow() < b.zc && window.__build.i === i0 && !$('#pg').classList.contains('hide') && performance.now() - t0 < 60000) await sleep(5); up(); await sleep(200); } } };
     for (let k = 0; k < HM.STEPS.length; k++) { for (const [m, n] of Object.entries(HM.STEPS[k][2])) P.bagAdd('mat', m, n); for (let tr = 0; tr < 4 && HM.homeState().stage === k; tr++) { act(); if (!$('#hGo')) { ok(false, '施工按鈕 ' + k); break; } $('#hGo').click(); await sleep(300); await playB(); await sleep(900); } }
     ok(HM.homeState().stage === HM.STEPS.length, '六道工序完成、房子蓋好 ' + HM.homeState().stage);
     P.bagAdd('furn', 'andon', 1); P.bagAdd('furn', 'sakura', 1); act(); { const si = $('select[data-slot="i0"]'), so = $('select[data-slot="o0"]'); ok(!!si && !!so, '裝飾面板');
@@ -1987,6 +1991,17 @@ async function runTest() {
       try { for (let i = 0; i < 300; i++) update(1 / 30); } catch (e) { fe = e.message; }
       ok(!fe && FEST.on, '祭典開始且不出錯' + (fe ? '：' + fe : ''));
       window.__festOff = 720 - (Date.now() / 1000) % 720 + 400; for (let i = 0; i < 5; i++) update(1 / 30); ok(!FEST.on, '祭典結束收場'); window.__festOff = off0; }
+    { // 町火消し：強制開一場 → 預告 → 舀水 → 潑水 → 揮纏 → 滅火領獎 → 收場
+      const F = HK.__fire, cy = s => 720 - (Date.now() / 1000) % 720 + 390 + s, run = n => { for (let i = 0; i < n; i++) update(1 / 30); }; let fe = null, pay = false, wins = (P.prog().stats.fireWin || 0);
+      try {
+        window.__fireOff = cy(20); run(6); ok(HK.FIRE.on === 1, '火消し：半鐘預告');
+        window.__fireOff = cy(50); run(6); const s = HK.FIRE.site; ok(HK.FIRE.on === 2 && okAt(s.wx, s.wz + s.s * 1.7) && okAt(s.x, s.z - s.s * 2.4) && okAt(s.mx, s.mz), '火消し：起火、站位都走得到');
+        G.pos.set(s.wx, 0, s.wz + s.s * 1.7); run(20); findNear(); ok(near && near.act === 'scoop', '火消し：天水桶可舀水'); act(); ok(F.water >= 3, '火消し：舀到水');
+        G.pos.set(s.x, 0, s.z - s.s * 2.4); run(20); findNear(); act(); run(20); ok(F.my === 1, '火消し：潑水計數'); await sleep(50); run(40); ok(F.st && F.st.d >= 1, '火消し：進度累積');
+        G.pos.set(s.mx, 0, s.mz); run(20); findNear(); ok(near && near.act === 'matoi', '火消し：纏可以揮'); act(); run(3); ok(F.st.boostAt > F.clock(), '火消し：氣勢加成');
+        const m0 = G.money; F.sim().done = 999; run(40); pay = G.money > m0 && (P.prog().stats.fireWin || 0) === wins + 1; ok(pay, '火消し：滅火領獎'); run(60);
+        window.__fireOff = cy(400); run(6); ok(HK.FIRE.on === 0, '火消し：收場');
+      } catch (e) { fe = e.message + ' ' + (e.stack || '').split('\n')[1]; } ok(!fe, '火消し不出錯' + (fe ? '：' + fe : '')); delete window.__fireOff; run(3); }
     emote(10, 1e9); ok(await until(() => G.me.anim === 10), '跳舞'); G.emoteT = 0; sendEmoji('🌸'); ok(!!G.me.emo, '表情符號');
     ok(NPCS.filter(n => n.ch.root.visible).length >= 4 && NPCS.some(n => n.st === 'sit' || n.st === 'walk'), 'NPC 町人活動中（' + NPCS.filter(n => n.ch.root.visible).length + ' 人）');
     G.pos.set(30, 0, 3); const n = NPCS[0]; n.ch.root.position.set(31, 0, 3); n.st = 'idle'; n.goal = null; n.wait = 20;
@@ -1995,7 +2010,7 @@ async function runTest() {
     for (const [id, ty] of [['doguya', 'shop'], ['mat:zai', 'mat']]) { G.pos.set(30, 0, 3); startGoto(goTarget(id)); const g0 = G.goto; let k = 0; for (; k < 4000 && G.goto; k++) update(1 / 30); findNear(); ok(!G.goto && near && near.type === ty, '自動走到 ' + id + (near && near.type === ty ? '' : ` [${g0 ? g0.i + '/' + g0.pts.length : 'nogo'} k${k} @${G.pos.x.toFixed(1)},${G.pos.z.toFixed(1)} near=${near && near.type}]`)); }
     G.me.bub = null; onChat(G.myId, '你好'); ok(!!G.me.bub, '聊天泡泡');
     { const kg = W.shops.find(s => s.def.id === 'kingyosukui'); openShop(kg); ok(!!$('#bPlay'), '金魚攤可以玩'); closePanels(); }
-    await kashiTest();
+    if (QS.get('only') !== 'nokashi') await kashiTest(); /* flowtest.sh 把這段拆出去並行跑 */
     G.pos.set(-128, 0, 0); ok(await until(() => near && near.type === 'pray'), '神社參拜點');
     G.pos.set(125, 0, 0); ok(okAt(125, 0) && !okAt(125, 5), '橋可走、河不可走');
     G.pos.set(178, 0, -40); ok(okAt(178, -40) && okAt(178, -47) && !okAt(171, -47) && okAt(178, -70), '寺院可從南大門走進去、兩側被擋');
@@ -2032,4 +2047,4 @@ async function runTest() {
   const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:8px;top:50px;z-index:99;background:rgba(255,255,255,.92);font-size:15px;padding:8px;margin:0'; d.textContent = (fail ? 'FAIL\n' : 'PASS\n') + log.join('\n'); document.body.appendChild(d);
 }
 if (QS.get('test') === 'flow') { store.set('helped', true); const go = () => (W && G.me) ? setTimeout(runTest, 1500) : setTimeout(go, 300); setTimeout(go, 300); } // 等世界建好再測
-window.EDO = { FX, ST, RIDE, flood, pathFrom, routeTo, lineOK, CABS, openRide, okAt, switchRoom, startRide, hailRide, gmRide, drawRide, G, walkable, upd: dt => update(dt), render, renderer, scene, NPCS, keepers, step: n => { for (let i = 0; i < n; i++) update(1 / 30); render(); }, SND, openCard, openGM, camera, setHeld, get W() { return W; }, openShop, sitAt, openMenu, order, startMG, claim, cam };
+window.EDO = { FX, HK, ST, RIDE, flood, pathFrom, routeTo, lineOK, CABS, openRide, okAt, switchRoom, startRide, hailRide, gmRide, drawRide, G, walkable, upd: dt => update(dt), render, renderer, scene, NPCS, keepers, step: n => { for (let i = 0; i < n; i++) update(1 / 30); render(); }, SND, openCard, openGM, camera, setHeld, get W() { return W; }, openShop, sitAt, openMenu, order, startMG, claim, cam };

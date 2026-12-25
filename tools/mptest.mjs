@@ -70,6 +70,17 @@ GM.ws.close(); D.ws.close();
 A.ws.close(); await sleep(500);
 ok(B.has('leave', m => m.id === A.id) && B.got.filter(m => m.t === 'shops').pop().shops.soba === undefined, '店主離線→自動收店');
 B.ws.close();
+// 町火消し（wrangler dev 要加 --var FIRE_TEST:1）
+if (process.env.FIRE) {
+  const rf = 'f' + Date.now() % 100000, X = await client('阿火', rf), Y = await client('阿水', rf), w = X.got.find(m => m.t === 'welcome');
+  const { phase, needOf } = await import('../js/fire.js'); const k = phase(w.now / 1000).k; ok(typeof w.now === 'number', '火消し：welcome 附時鐘'); await sleep(2600);
+  X.send({ t: 'fire', k, n: 5 }); X.send({ t: 'fire', k, n: 5 }); Y.send({ t: 'fire', k: k + 1, n: 5 }); Y.send({ t: 'fire', k, n: 9999 }); await sleep(1300);
+  const f = Y.got.filter(m => m.t === 'fire').pop(); ok(f && f.d >= 13 && f.d < 14, `火消し：連送、錯場次、灌水都被擋（進度 ${f && f.d}）`); ok(f && f.c === 2 && f.need === needOf(2) && f.who.length <= 2, '火消し：人數與目標');
+  Y.send({ t: 'fire', k, c: 1 }); await sleep(300); ok(X.has('fire', m => m.b > 0 && m.bn === '阿水'), '火消し：纏的氣勢通知'); X.send({ t: 'fire', k, n: -5 }); X.send({ t: 'fire', k, n: 'x' });
+  const Z = await client('阿晚', rf); ok(Z.has('welcome', m => m.fire && m.fire.d > 13), '火消し：晚進來的人收到進度');
+  for (let i = 0; i < 6; i++) { X.send({ t: 'fire', k, n: 8 }); Y.send({ t: 'fire', k, n: 8 }); await sleep(800); } await sleep(1200);
+  ok(X.has('fire', m => m.fin === 1) && Y.got.filter(m => m.t === 'fire' && m.fin === 1).length === 1, '火消し：滅火只宣布一次'); [X, Y, Z].forEach(c => c.ws.close());
+}
 // 80 人上限
 const room2 = 'cap' + Date.now() % 100000; const many = [];
 for (let i = 0; i < 82; i++) many.push(client('p' + i, room2));

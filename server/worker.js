@@ -1,6 +1,7 @@
 // 江戶町 多人伺服器（Cloudflare Worker + Durable Object）
 // 一個 Town 物件 = 一條街，最多 80 人。伺服器負責轉送、店主登記、髒話過濾、GM 指令。
 import { cleanText } from '../js/filter.js';
+import { FireRun, phase, CYC, OFF, WARN, AFTER } from '../js/fire.js';
 const MAX = 80;
 const TICK = 200; // 毫秒，位置廣播 5Hz
 
@@ -36,6 +37,7 @@ export class Town {
     this.state = state; this.env = env;
     this.players = new Map(); // id -> {ws, n, lk, x, z, y, r, a, gm, strikes, muteUntil}
     this.shops = {}; this.seq = 1; this.timer = null; this.timeOff = 0; this.fails = new Map(); // ip -> {n, until}
+    this.fire = new FireRun(); this.fireOff = 0; // 町火消し：進度、時鐘偏移（GM 指令或本機測試用）
   }
   async fetch(req) {
     const url = new URL(req.url);
@@ -50,6 +52,10 @@ export class Town {
   }
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch (e) {} }
   bcast(obj, exceptId) { const s = JSON.stringify(obj); for (const [id, p] of this.players) if (id !== exceptId) { try { p.ws.send(s); } catch (e) {} } }
+  now() { return Date.now() + this.fireOff; }
+  startFire(skip = 0) { // 立刻開一場：把時鐘撥到下一個沒用過的場次
+    const t = Date.now() / 1000, k = phase(this.now() / 1000).k + 1 + (this.fireOff ? 0 : 1000000); this.fireOff = (k * CYC + OFF + skip - t) * 1000; this.bcast({ t: 'fclock', now: this.now() });
+  }
   byName(n) { n = String(n || '').trim(); for (const [id, p] of this.players) if (p.n === n) return [id, p]; for (const [id, p] of this.players) if (p.n.includes(n) && n) return [id, p]; return [null, null]; }
   sys(ws, s) { this.send(ws, { t: 'sys', s }); }
 
@@ -127,10 +133,11 @@ export class Town {
         let n = cleanText(String(m.n || '旅人').slice(0, 12)).text.replace(/＊/g, '') || '旅人';
         if (!gm && /^GM|管理員/i.test(n)) n = '旅人' + id.slice(1);
         const p = { ws, n, lk: m.lk || {}, x: +m.x || 0, z: +m.z || 0, y: 0, r: 0, a: 0, dirty: true, gm, strikes: 0, muteUntil: 0, seen: Date.now(), t0: Date.now(), bye: () => bye() };
+        if (this.env.FIRE_TEST && !this.fireOff) this.startFire(WARN - 2); // 本機測試：第一個人進來 2 秒後就起火
         this.players.set(id, p);
         const list = [];
         for (const [pid, q] of this.players) if (pid !== id) list.push({ id: pid, n: q.n, lk: q.lk, x: q.x, z: q.z, y: q.y, r: q.r, a: q.a, gm: q.gm, home: q.home || null });
-        this.send(ws, { t: 'welcome', id, n, gm, players: list, shops: this.shops, max: MAX, timeOff: this.timeOff });
+        this.send(ws, { t: 'welcome', id, n, gm, players: list, shops: this.shops, max: MAX, timeOff: this.timeOff, now: this.now(), fire: this.fire.k === phase(this.now() / 1000).k && this.fire.who.size ? { ...this.fire.state(this.now() / 1000), who: [] } : null });
         this.bcast({ t: 'join', id, n: p.n, lk: p.lk, x: p.x, z: p.z, gm }, id);
         this.startTick(); return;
       }
@@ -172,7 +179,8 @@ export class Town {
       case 'give': case '給': if (tp) { const v = Math.max(1, Math.min(99999, +rest[1] || 100)); this.send(tp.ws, { t: 'gift', v, n: p.n, gm: 1 }); this.sys(p.ws, `已給 ${tp.n} ${v} 文`); } break;
       case 'tp': case '傳送': if (tp) this.send(p.ws, { t: 'tp', x: tp.x + 1, z: tp.z }); break;
       case 'summon': case '召喚': if (tp) this.send(tp.ws, { t: 'tp', x: p.x + 1, z: p.z }); break;
-      default: this.sys(p.ws, 'GM 指令：/公告 文字、/時間 0~1、/傳送 名字、/召喚 名字、/給 名字 數量、/禁言 名字 分鐘、/解禁 名字、/踢 名字');
+      case 'fire': case '火事': this.startFire(); this.sys(p.ws, '半鐘響了！45 秒後起火'); break;
+      default: this.sys(p.ws, 'GM 指令：/火事（全街救火）、/公告 文字、/時間 0~1、/傳送 名字、/召喚 名字、/給 名字 數量、/禁言 名字 分鐘、/解禁 名字、/踢 名字');
     }
   }
 
@@ -188,6 +196,9 @@ export class Town {
       case 'w': { // 悄悄話
         const q = this.players.get(m.to); if (!q) break; const s = this.speak(id, p, m.s); if (s == null) break;
         this.send(q.ws, { t: 'w', from: id, n: p.n, s }); this.send(p.ws, { t: 'w', from: id, to: m.to, n: p.n, s, self: 1 }); break;
+      }
+      case 'fire': { // 町火消し：潑水（用戶端約每秒彙整一次）或揮纏
+        const t = this.now() / 1000; if (m.c) { if (this.fire.cheer(id, p.n, m.k, t)) this.bcast(this.fire.state(t)); } else this.fire.splash(id, p.n, m.n, m.k, t); break;
       }
       case 'gml': if (p.gm) this.gmList(p); break;
       case 'who': { const now = Date.now(); if (now - (p.whoT || 0) < 1500) break; p.whoT = now; this.whoList(p); break; }
@@ -231,6 +242,8 @@ export class Town {
       const arr = [];
       for (const [id, p] of this.players) if (p.dirty) { arr.push([id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.r * 100) / 100, p.a]); p.dirty = false; }
       if (arr.length) this.bcast({ t: 's', p: arr });
+      { const t = this.now() / 1000; if (this.fire.tick(t)) this.bcast(this.fire.state(t));
+        if (this.fireOff && !this.env.FIRE_TEST && phase(t).on === 0 && phase(t).s > WARN + 150 + AFTER + 4) { this.fireOff = 0; this.bcast({ t: 'fclock', now: this.now() }); } } // GM 臨時加開的那場結束，回到正常時刻表
       if ((this.sweep = (this.sweep || 0) + 1) % 25 === 0) { // 每 5 秒清掉 45 秒沒訊號的幽靈連線
         const now = Date.now();
         for (const [, p] of [...this.players]) if (now - p.seen > 45000) { try { p.ws.close(1000, 'timeout'); } catch (e) {} p.bye(); }

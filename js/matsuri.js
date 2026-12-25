@@ -71,6 +71,7 @@ function burst() {
   const d = Math.hypot(cx - C.pos().x, cz - C.pos().z); setTimeout(() => C.SND.boom && C.SND.boom(Math.max(.15, 1 - d / 260)), Math.min(1500, d / 340 * 1000));
 }
 
+export function fireworks(n = 3) { for (let i = 0; i < n; i++) setTimeout(burst, i * 700); } // 救火成功也會放
 // 紙花：神轎周圍飄落的彩色紙片（1 個 Points）
 function buildConfetti() {
   const N = 220, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), c = new THREE.Color(), pal = ['#e8455c', '#f2d27a', '#ffffff', '#7ab8e8', '#f29ac0', '#8ad89a'];

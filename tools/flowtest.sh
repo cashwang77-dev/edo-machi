@@ -10,6 +10,12 @@ one() { # $1=輸出檔 $2=額外參數
   grep -q "<title>\(PASS\|FAIL\)" shots/$1.html || { echo "沒跑完，停在："; grep -a "\[TEST\]" shots/$1.log | tail -1 | cut -c1-200; }
   grep -q "<title>PASS" shots/$1.html
 }
-R=0; [ "$1" = story ] || one flow "" || R=1                           # 全部玩法
+R=0
+if [ "$1" != story ]; then # 全部玩法：拆兩段同時跑（kashi＝河岸/蓋房/打工/溫泉/花街，nokashi＝其餘），合起來才是完整的 main
+  one flowkashi "&only=kashi" & K=$!
+  sleep 12 # 錯開載入，同一瞬間載入會有一邊沒載完
+  one flow "&only=nokashi" || R=1
+  wait $K || R=1
+fi
 [ "$1" = main ] || one flowstory "&only=story&nohelp=1&server=none" || R=1 # 捕物帳主線
 exit $R

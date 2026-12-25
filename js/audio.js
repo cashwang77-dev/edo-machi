@@ -138,5 +138,14 @@ export const SND = {
     const s2 = ac.createBufferSource(); s2.buffer = n; const f2 = ac.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 3000; const g2 = ac.createGain();
     g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(.12 * vol, t + .25); g2.gain.exponentialRampToValueAtTime(.001, t + 1.3); s2.connect(f2).connect(g2).connect(this.sfxG); s2.start(t); s2.stop(t + 1.4);
   },
+  hansho(vol = 1) { // 半鐘：火警的急促小鐘
+    if (!this.ac || !this.on.sfx) return; const ac = this.ac, t = ac.currentTime;
+    for (const [f, v, d] of [[1180, .16, 1.1], [1765, .09, .7], [2790, .05, .35]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(this.sfxG); o.start(t); o.stop(t + d + .05); }
+  },
+  splash(vol = .5) { // 潑水
+    if (!this.ac || !this.on.sfx) return; const ac = this.ac, t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = this.noiseBuf();
+    f.type = 'bandpass'; f.Q.value = .7; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(600, t + .35); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(.5 * Math.max(.01, vol), t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .45);
+    s.connect(f).connect(g).connect(this.sfxG); s.start(t); s.stop(t + .5);
+  },
   noiseBuf() { if (this._nb) return this._nb; const ac = this.ac, b = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return this._nb = b; },
 };
