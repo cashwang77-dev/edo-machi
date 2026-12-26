@@ -23,7 +23,7 @@
 <link rel="modulepreload" href="./vendor/edo-core.js"><link rel="modulepreload" href="./vendor/edo-pc.js">
 <script src="config.js"></script>
 <script src="stats.js?v=2" data-game="edo"></script>
-<script src="plaza.js?v=ebc4d8dd"></script>
+<script src="plaza.js?v=a86eb054"></script>
 <script src="plaza-game.js?v=32709c00"></script>
 <style>
 :root{--paper:#f3ead6;--paper2:#e9dcc0;--ink:#2a1d12;--sub:#6a5440;--red:#b8302a;--ai:#24406e;--line:rgba(42,29,18,.35)}
@@ -361,6 +361,7 @@ body.touch #held{left:calc(12px + var(--sl));bottom:auto;top:calc(100px + var(--
     <div class="row"><button id="rnd">🎲 換裝</button><button id="go">入町 ▶</button></div>
     <button id="lookTg" aria-expanded="false" aria-controls="looks">👘 自己打扮（髮型・和服・五官）▾</button>
     <div id="looks" class="hide"></div>
+    <button id="tEma" type="button" hidden onclick="PZ_EMA()" style="margin-top:8px">⛩ 看看大家掛的繪馬</button><script>if(window.PLAZA&&PLAZA.on)document.getElementById('tEma').hidden=false</script>
     <a class="kofi" href="https://ko-fi.com/cash703856" target="_blank" rel="noopener">☕ 喜歡江戶町？請作者喝杯咖啡</a>
     <p id="iosTip" class="sub hide" style="margin:8px 0 0;font-size:13px">📱 iPhone 小提醒：按 Safari 下方「分享」→「加入主畫面」，從主畫面打開就是全螢幕，沒有網址列。</p>
   </div>
